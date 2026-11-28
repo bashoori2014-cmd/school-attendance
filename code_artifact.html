@@ -1,0 +1,3056 @@
+<!DOCTYPE html>
+<html lang="ckb" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>سیستمی ئامادەبوون و باجی زیرەکی قوتابیان - ئامادەیی ڕۆژئاوای تێکەڵاو</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- SheetJS for Excel/CSV Import & Export -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <!-- QRCode Library -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <!-- jsQR for reliable camera frame decoding + HTML5 QR Code Scanner -->
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+  <!-- Kurdish / Arabic Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;600;700;800&family=Vazirmatn:wght@400;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Dynamic Font Injection Tag -->
+  <style id="dynamic-font-style"></style>
+
+  <style>
+    :root {
+      --app-font: 'Noto Sans Arabic', 'Vazirmatn', Tahoma, Arial, sans-serif;
+    }
+
+    body {
+      font-family: var(--app-font) !important;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #e2e8f0;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 9999px;
+    }
+
+    /* Camera Viewport Styling */
+    #qr-reader video {
+      border-radius: 0.75rem;
+      object-fit: cover !important;
+      width: 100% !important;
+      height: 100% !important;
+    }
+    #qr-reader__scan_region {
+      background: #0f172a;
+      border-radius: 0.75rem;
+      overflow: hidden;
+    }
+    #qr-reader__dashboard {
+      display: none !important;
+    }
+
+    @keyframes scanSuccessPulse {
+      0% { transform: scale(0.96); opacity: 0.85; }
+      50% { transform: scale(1.015); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-scan-pop {
+      animation: scanSuccessPulse 0.35s ease-out;
+    }
+
+    /* ==========================================
+       A4 PRINT STYLES (BADGES & OFFICIAL REPORTS)
+       ========================================== */
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 8mm;
+      }
+
+      body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        font-family: var(--app-font) !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      .no-print {
+        display: none !important;
+      }
+
+      body.printing-badges #print-badges-area {
+        display: block !important;
+        position: static !important;
+        width: 100% !important;
+      }
+
+      body.printing-report #print-report-area {
+        display: block !important;
+        position: static !important;
+        width: 100% !important;
+      }
+
+      /* 2 columns x 4 rows = 8 badges per A4 sheet */
+      .badges-grid-print {
+        display: grid !important;
+        grid-template-columns: repeat(2, 1fr) !important;
+        gap: 5mm !important;
+        width: 100% !important;
+      }
+
+      .badge-cut-wrapper {
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+        border: 1px dashed #94a3b8 !important;
+        padding: 2mm !important;
+        border-radius: 6px !important;
+      }
+
+      .badge-card-root {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      table.official-report-table {
+        width: 100% !important;
+        border-collapse: collapse !important;
+        font-size: 10.5pt !important;
+      }
+      table.official-report-table th,
+      table.official-report-table td {
+        border: 1px solid #334155 !important;
+        padding: 6px 8px !important;
+        text-align: right !important;
+      }
+      table.official-report-table th {
+        background-color: #e2e8f0 !important;
+        color: #0f172a !important;
+        font-weight: 700 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      tr {
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="no-print fixed top-4 left-4 right-4 md:left-auto md:right-6 md:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Confirm Modal -->
+  <div id="custom-modal" class="no-print hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+      <h3 id="modal-title" class="text-lg font-bold text-slate-900 mb-2">دڵنیابوونەوە</h3>
+      <p id="modal-message" class="text-slate-600 text-sm mb-6 leading-relaxed"></p>
+      <div class="flex items-center justify-end gap-3">
+        <button id="modal-cancel-btn" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition">پاشگەزبوونەوە</button>
+        <button id="modal-confirm-btn" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm transition shadow-sm">بەڵێ، دڵنیام</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add / Edit Student Modal -->
+  <div id="student-form-modal" class="no-print hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+      <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
+        <h3 id="student-modal-title" class="text-lg font-bold text-slate-900">زیادکردنی قوتابی نوێ</h3>
+        <button onclick="closeStudentModal()" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg">✕</button>
+      </div>
+      <form id="student-form" onsubmit="handleStudentFormSubmit(event)" class="space-y-4">
+        <input type="hidden" id="edit-student-old-id" />
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">کۆدی قوتابی (بێهاوتا / ID) *</label>
+          <input type="text" id="form-student-id" required placeholder="نموونە: 101" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-slate-800 focus:ring-2 focus:ring-slate-800/20 outline-none text-sm font-mono" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">ناوی تەواوی قوتابی *</label>
+          <input type="text" id="form-student-name" required placeholder="نموونە: ابراهيم سعد عبدالحكيم سعيد" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-slate-800 focus:ring-2 focus:ring-slate-800/20 outline-none text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">پۆل *</label>
+            <input type="text" id="form-student-grade" required placeholder="نموونە: پۆلی دەیەمی زانستی" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-slate-800 focus:ring-2 focus:ring-slate-800/20 outline-none text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">هۆبە (ئارەزوومەندانە)</label>
+            <input type="text" id="form-student-section" placeholder="نموونە: أ" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-slate-800 focus:ring-2 focus:ring-slate-800/20 outline-none text-sm" />
+          </div>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" onclick="closeStudentModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm">داخستن</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm shadow">پاشەکەوتکردن</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Leave Note Modal -->
+  <div id="leave-modal" class="no-print hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+      <h3 class="text-lg font-bold text-slate-900 mb-1">تۆمارکردنی مۆڵەتی قوتابی</h3>
+      <p id="leave-student-info" class="text-sm text-sky-700 font-semibold mb-4"></p>
+      <input type="hidden" id="leave-student-id" />
+      <div class="space-y-3 mb-5">
+        <label class="block text-xs font-bold text-slate-700">جۆر یان هۆکاری مۆڵەت:</label>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="setQuickLeaveReason('مۆڵەتی نەخۆشی')" class="px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 text-xs font-semibold border border-sky-200">نەخۆشی</button>
+          <button type="button" onclick="setQuickLeaveReason('مۆڵەتی کارگێڕی')" class="px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 text-xs font-semibold border border-sky-200">کارگێڕی</button>
+          <button type="button" onclick="setQuickLeaveReason('مۆڵەتی خێزانی')" class="px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 text-xs font-semibold border border-sky-200">خێزانی</button>
+          <button type="button" onclick="setQuickLeaveReason('مۆڵەتی تر')" class="px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 text-xs font-semibold border border-sky-200">تر</button>
+        </div>
+        <input type="text" id="leave-reason-input" placeholder="تێبینی یان هۆکاری مۆڵەت بنووسە..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-sky-600 outline-none text-sm" />
+      </div>
+      <div class="flex items-center justify-end gap-2">
+        <button onclick="closeLeaveModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm">پاشگەزبوونەوە</button>
+        <button onclick="confirmLeaveSave()" class="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-semibold text-sm shadow">تۆمارکردنی مۆڵەت</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOP HEADER & 6-TAB NAVIGATION -->
+  <header class="no-print bg-slate-900 text-white shadow-lg sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-col gap-3">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <div class="flex items-center gap-3">
+          <div id="header-school-logo-box" class="w-11 h-11 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-400 shrink-0 overflow-hidden">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
+            </svg>
+          </div>
+          <div>
+            <h1 id="header-school-title" class="font-extrabold text-base md:text-lg text-white leading-tight">ئامادەیی ڕۆژئاوای تێکەڵاو</h1>
+            <p class="text-xs text-slate-400 mt-0.5 flex flex-wrap items-center gap-2">
+              <span id="live-clock" class="font-mono text-emerald-400 font-bold">--:--:--</span>
+              <span>•</span>
+              <span id="today-date-label"></span>
+              <span>•</span>
+              <span id="header-academic-year" class="text-amber-300 font-semibold">٢٠٢٦ - ٢٠٢٧</span>
+              <span id="header-drive-badge" class="hidden px-2 py-0.5 rounded-full bg-indigo-500/25 text-indigo-200 border border-indigo-400/40 text-[11px] font-bold"></span>
+            </p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="save-status-indicator" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/30">
+            <span>✓</span>
+            <span>پاشەکەوتکراوە</span>
+          </span>
+          <button onclick="exportBackupJSON()" class="px-2.5 py-1 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold transition shadow-sm">
+            ⬇️ پاشەکەوتی خێرا (.json)
+          </button>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            Offline Ready
+          </span>
+        </div>
+      </div>
+
+      <!-- Diagnostic & Persistence Status Bar -->
+      <div id="persistence-diag-bar" class="bg-slate-800/80 border border-slate-700/80 rounded-xl px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300">
+        <div class="flex flex-wrap items-center gap-3">
+          <span>دۆخی هەڵگرتن: <strong id="diag-storage-engines" class="text-emerald-300">IndexedDB + localStorage</strong></span>
+          <span>•</span>
+          <span>قوتابییان: <strong id="diag-count-students" class="text-white">0</strong></span>
+          <span>•</span>
+          <span>تۆماری ڕۆژانە: <strong id="diag-count-days" class="text-white">0</strong></span>
+          <span>•</span>
+          <span>مۆڵەتەکان: <strong id="diag-count-leaves" class="text-sky-300">0</strong></span>
+          <span>•</span>
+          <span>فۆنت: <strong id="diag-font-name" class="text-amber-300">بنەڕەتی</strong></span>
+        </div>
+        <button onclick="runPersistenceDiagnosticTest()" class="px-2.5 py-0.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-emerald-300 font-bold transition">
+          🔍 پشکنین و تاقیکردنەوەی پاشەکەوت
+        </button>
+      </div>
+
+      <!-- 6 Main Navigation Tabs -->
+      <nav class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 bg-slate-800/90 p-1.5 rounded-2xl border border-slate-700/60">
+        <button onclick="switchTab('settings')" id="tab-btn-settings" class="nav-tab-btn px-2.5 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition bg-emerald-600 text-white shadow">
+          <span>🏫</span>
+          <span>زانیاری قوتابخانە و ڕووکار</span>
+        </button>
+        <button onclick="switchTab('students')" id="tab-btn-students" class="nav-tab-btn px-2.5 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition text-slate-300 hover:bg-slate-700/70">
+          <span>🪪</span>
+          <span>قوتابیان و باج</span>
+        </button>
+        <button onclick="switchTab('scanner')" id="tab-btn-scanner" class="nav-tab-btn px-2.5 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition text-slate-300 hover:bg-slate-700/70">
+          <span>📷</span>
+          <span>تۆمارکردن بە کامێرا</span>
+        </button>
+        <button onclick="switchTab('attendance')" id="tab-btn-attendance" class="nav-tab-btn px-2.5 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition text-slate-300 hover:bg-slate-700/70">
+          <span>📋</span>
+          <span>مۆڵەت و هاتن</span>
+        </button>
+        <button onclick="switchTab('reports')" id="tab-btn-reports" class="nav-tab-btn px-2.5 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition text-slate-300 hover:bg-slate-700/70">
+          <span>🖨️</span>
+          <span>ڕاپۆرت و چاپکردن</span>
+        </button>
+        <button onclick="switchTab('storage')" id="tab-btn-storage" class="nav-tab-btn px-2.5 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition text-slate-300 hover:bg-slate-700/70">
+          <span>💾</span>
+          <span>هەڵگرتن و درایڤ</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT AREA -->
+  <main class="no-print flex-1 max-w-7xl w-full mx-auto px-4 py-5">
+
+    <!-- ==========================================================
+         TAB 1 (DEFAULT): SCHOOL INFO, LOGOS, CUSTOM FONT & 6 BADGE DESIGNS
+         ========================================================== -->
+    <section id="tab-settings" class="space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Left Column (7 cols): Official Hierarchy, Logos & Font Customizer -->
+        <div class="lg:col-span-7 space-y-6">
+
+          <!-- 1. Official 4-Line Hierarchy Card -->
+          <div class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h2 class="text-base sm:text-lg font-extrabold text-slate-900">🏛️ زانیاری فەرمی قوتابخانە و بەڕێوەبەرایەتی</h2>
+                <p class="text-xs text-slate-500 mt-0.5">ئەم زانیارییانە ڕاستەوخۆ دەچنە سەر سەرجەم باجی قوتابییان و ڕاپۆرتە چاپکراوەکان</p>
+              </div>
+              <button onclick="saveSchoolSettings(true)" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">✓ پاشەکەوتکردن</button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">هێڵی یەکەم (وەزارەت):</label>
+                <input type="text" id="cfg-line1" oninput="saveSchoolSettings(false)" value="وەزارەتی پەروەردە" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-sm font-bold" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">هێڵی دووەم (بەڕێوەبەرایەتی گشتی):</label>
+                <input type="text" id="cfg-line2" oninput="saveSchoolSettings(false)" value="بەڕێوەبەرایەتی گشتی پەروەردەی هەولێر" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-sm font-bold" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">هێڵی سێیەم (پەروەردەی قەزا):</label>
+                <input type="text" id="cfg-line3" oninput="saveSchoolSettings(false)" value="بەڕێوەبەرایەتی پەروەردەی شەقڵاوە" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-sm font-bold" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">هێڵی چوارەم (ناوی قوتابخانە):</label>
+                <input type="text" id="cfg-line4" oninput="saveSchoolSettings(false)" value="ئامادەیی ڕۆژئاوای تێکەڵاو" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-sm font-extrabold text-slate-950" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">ساڵی خوێندن:</label>
+                <input type="text" id="cfg-academic-year" oninput="saveSchoolSettings(false)" value="٢٠٢٦ - ٢٠٢٧" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-sm font-bold" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">ناوی بەڕێوەبەری قوتابخانە (بۆ واژۆی ڕاپۆرت):</label>
+                <input type="text" id="cfg-principal-name" oninput="saveSchoolSettings(false)" value="بەڕێوەبەری قوتابخانە" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-sm font-bold" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. Ministry & School Logo Uploaders -->
+          <div class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200 space-y-4">
+            <div class="border-b border-slate-100 pb-3">
+              <h2 class="text-base sm:text-lg font-extrabold text-slate-900">🖼️ بارکردنی لۆگۆی وەزارەت و قوتابخانە</h2>
+              <p class="text-xs text-slate-500 mt-0.5">هەر وێنەیەک (PNG, JPG, WEBP, SVG) بە هەر قەبارەیەک بێت قبووڵ دەکرێت و بە شێوەی زیرەک ڕێکدەخرێت تا بە ڕوونی دەربکەوێت</p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <!-- Ministry Logo Box -->
+              <div class="border-2 border-dashed border-slate-300 rounded-2xl p-4 flex flex-col items-center text-center bg-slate-50/60">
+                <span class="text-xs font-extrabold text-slate-800 mb-2">لۆگۆی وەزارەتی پەروەردە (لای ڕاست)</span>
+                <div id="ministry-logo-preview" class="w-24 h-24 rounded-2xl bg-white border border-slate-200 shadow-sm flex items-center justify-center overflow-hidden mb-3 p-1.5">
+                  <span class="text-xs text-slate-400">بێ لۆگۆ</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <label class="cursor-pointer px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">
+                    <span>📤 هەڵبژاردنی لۆگۆ</span>
+                    <input type="file" accept="image/*" onchange="handleLogoUpload(event, 'ministry')" class="hidden" />
+                  </label>
+                  <button onclick="removeLogo('ministry')" class="px-2.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold">سڕینەوە</button>
+                </div>
+              </div>
+
+              <!-- School Logo Box -->
+              <div class="border-2 border-dashed border-slate-300 rounded-2xl p-4 flex flex-col items-center text-center bg-slate-50/60">
+                <span class="text-xs font-extrabold text-slate-800 mb-2">لۆگۆی قوتابخانە (لای چەپ)</span>
+                <div id="school-logo-preview" class="w-24 h-24 rounded-2xl bg-white border border-slate-200 shadow-sm flex items-center justify-center overflow-hidden mb-3 p-1.5">
+                  <span class="text-xs text-slate-400">بێ لۆگۆ</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <label class="cursor-pointer px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">
+                    <span>📤 هەڵبژاردنی لۆگۆ</span>
+                    <input type="file" accept="image/*" onchange="handleLogoUpload(event, 'school')" class="hidden" />
+                  </label>
+                  <button onclick="removeLogo('school')" class="px-2.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold">سڕینەوە</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. Custom Kurdish Font Uploader & Selector -->
+          <div class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200 space-y-4">
+            <div class="border-b border-slate-100 pb-3">
+              <h2 class="text-base sm:text-lg font-extrabold text-slate-900">🔤 داگرتن و هەڵبژاردنی فۆنتی کوردی</h2>
+              <p class="text-xs text-slate-500 mt-0.5">هەر فۆنتێک (.ttf, .otf, .woff, .woff2) بەبێ سنووری قەبارە باربکە و دەبێتە فۆنتی تەواوی ئەپ، باجەکان و ڕاپۆرتەکان</p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">هەڵبژاردنی فۆنتی چالاک:</label>
+                <select id="font-selector" onchange="handleFontSelectChange()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold outline-none focus:border-emerald-600">
+                  <option value="default">فۆنتی بنەڕەتی (Noto Sans Arabic)</option>
+                  <option value="vazirmatn">فۆنتی مۆدێرن (Vazirmatn)</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">بارکردنی فایلی فۆنت لە درایڤ/کۆمپیوتەر:</label>
+                <label class="w-full cursor-pointer px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold shadow-sm transition flex items-center justify-center gap-2">
+                  <span>📁 هەڵبژاردنی فۆنت (.ttf / .otf / .woff2)</span>
+                  <input type="file" accept=".ttf,.otf,.woff,.woff2" onchange="handleCustomFontUpload(event)" class="hidden" />
+                </label>
+              </div>
+            </div>
+
+            <div id="font-status-note" class="text-xs text-slate-500 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200/80">
+              فۆنتی ئێستا: <strong>Noto Sans Arabic</strong>
+            </div>
+
+            <!-- Font Size Slider & Remove Custom Font -->
+            <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="flex items-center gap-3 flex-1">
+                <span class="text-xs font-bold text-slate-700 shrink-0">قەبارەی نووسین:</span>
+                <input type="range" id="font-scale-slider" min="90" max="120" value="100" oninput="handleFontScaleChange(this.value)" class="w-full accent-emerald-600" />
+                <span id="font-scale-label" class="font-mono text-xs font-bold text-slate-800 w-11">100%</span>
+              </div>
+              <button id="delete-custom-font-btn" onclick="removeCustomFont()" class="hidden px-3 py-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-bold">سڕینەوەی فۆنتی بارکراو</button>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Right Column (5 cols): 6 Badge Design Templates & Live Preview -->
+        <div class="lg:col-span-5 space-y-6">
+          <div class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200 space-y-4 sticky top-28">
+            <div class="border-b border-slate-100 pb-3">
+              <h2 class="text-base sm:text-lg font-extrabold text-slate-900">🎨 هەڵبژاردنی دیزاینی باجی قوتابییان (٦ دیزاین)</h2>
+              <p class="text-xs text-slate-500 mt-0.5">یەکێک لەم ٦ دیزاینە سەرنجڕاکێشانە هەڵبژێرە و ڕاستەوخۆ شێوەکەی ببینە</p>
+            </div>
+
+            <!-- 6 Template Selector Buttons -->
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="selectBadgeTemplate('classic')" id="tpl-btn-classic" class="tpl-select-btn p-2.5 rounded-xl border-2 text-right transition">
+                <div class="font-extrabold text-xs text-slate-900">١. کلاسیک و فەرمی</div>
+                <div class="text-[11px] text-slate-500">شین و زێڕین بە هەردوو لۆگۆ</div>
+              </button>
+              <button onclick="selectBadgeTemplate('modern')" id="tpl-btn-modern" class="tpl-select-btn p-2.5 rounded-xl border-2 text-right transition">
+                <div class="font-extrabold text-xs text-slate-900">٢. مۆدێرن و شین</div>
+                <div class="text-[11px] text-slate-500">شێوازی کارتی هاوچەرخ</div>
+              </button>
+              <button onclick="selectBadgeTemplate('emerald')" id="tpl-btn-emerald" class="tpl-select-btn p-2.5 rounded-xl border-2 text-right transition">
+                <div class="font-extrabold text-xs text-slate-900">٣. سەوز و پەروەردەیی</div>
+                <div class="text-[11px] text-slate-500">چوارچێوەی سەوز و زێڕین</div>
+              </button>
+              <button onclick="selectBadgeTemplate('royal')" id="tpl-btn-royal" class="tpl-select-btn p-2.5 rounded-xl border-2 text-right transition">
+                <div class="font-extrabold text-xs text-slate-900">٤. زێڕین و شاهانە</div>
+                <div class="text-[11px] text-slate-500">تاریک و زێڕینی ڕێک و شیک</div>
+              </button>
+              <button onclick="selectBadgeTemplate('violet')" id="tpl-btn-violet" class="tpl-select-btn p-2.5 rounded-xl border-2 text-right transition">
+                <div class="font-extrabold text-xs text-slate-900">٥. مۆر و ئەکادیمی</div>
+                <div class="text-[11px] text-slate-500">دیزاینی زانستی و ڕەنگاوڕەنگ</div>
+              </button>
+              <button onclick="selectBadgeTemplate('minimal')" id="tpl-btn-minimal" class="tpl-select-btn p-2.5 rounded-xl border-2 text-right transition">
+                <div class="font-extrabold text-xs text-slate-900">٦. مینیمال و خێرا</div>
+                <div class="text-[11px] text-slate-500">سپی و پاک بۆ چاپکردنی خێرا</div>
+              </button>
+            </div>
+
+            <!-- Live Sample Badge Preview Box -->
+            <div class="bg-slate-100 rounded-2xl p-4 border border-slate-200">
+              <div class="text-[11px] font-bold text-slate-500 mb-2 text-center">پێشبینینی ڕاستەوخۆی باجەکە:</div>
+              <div id="live-sample-badge-container" class="max-w-sm mx-auto"></div>
+            </div>
+
+            <div class="pt-1">
+              <button onclick="switchTab('students')" class="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm shadow transition flex items-center justify-center gap-2">
+                <span>چوون بۆ لیستی قوتابییان و چاپکردنی باج</span>
+                <span>←</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ==========================================================
+         TAB 2: STUDENTS MANAGEMENT & A4 QR BADGES
+         ========================================================== -->
+    <section id="tab-students" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="openAddStudentModal()" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold shadow-sm transition">+ زیادکردنی قوتابی</button>
+
+          <label class="cursor-pointer px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm transition inline-flex items-center gap-1.5">
+            <span>📥 هێنانی فایلی ئێکسڵ (.xlsx / .csv)</span>
+            <input type="file" id="excel-upload-input" accept=".xlsx,.xls,.csv" onchange="handleExcelImport(event)" class="hidden" />
+          </label>
+
+          <button onclick="togglePasteBox()" class="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-bold shadow-sm transition">📋 کۆپی و پێست لە ئێکسڵەوە</button>
+
+          <button onclick="downloadSampleExcel()" class="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">📄 نموونەی ئێکسڵ</button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="loadDemoData()" class="px-3.5 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold transition">✨ داتای نموونەیی</button>
+          <button onclick="confirmClearAllStudents()" class="px-3.5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition">🗑️ سڕینەوەی هەمووی</button>
+        </div>
+      </div>
+
+      <!-- Direct Copy-Paste from Excel Box -->
+      <div id="excel-paste-container" class="hidden bg-sky-50/90 rounded-2xl p-4 sm:p-5 shadow-sm border-2 border-sky-200 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="font-extrabold text-sky-950 text-sm">کۆپی و پێستکردنی ڕاستەوخۆ لە Excelـەوە</h3>
+          <button onclick="togglePasteBox()" class="text-slate-500 hover:text-slate-800 font-bold text-sm">✕ داخستن</button>
+        </div>
+        <p class="text-xs text-sky-900 leading-relaxed">
+          لەناو فایلی ئێکسڵەکەتدا ستوونەکانی <strong>(کۆدی قوتابی، ناوی تەواو، پۆل)</strong> دیاری بکە و <strong>Copy (Ctrl+C)</strong> بکە، پاشان لێرەدا <strong>Paste (Ctrl+V)</strong> بکە:
+        </p>
+        <textarea id="excel-paste-textarea" rows="5" placeholder="نموونە:&#10;1	ابراهيم سعد عبدالحكيم سعيد	پۆلی دەیەمی زانستی&#10;2	ايفا ماجد حمزة سليمان	پۆلی دەیەمی زانستی" class="w-full p-3 rounded-xl border border-sky-300 bg-white text-sm outline-none focus:border-sky-600"></textarea>
+        <div class="flex justify-end gap-2">
+          <button onclick="document.getElementById('excel-paste-textarea').value=''" class="px-4 py-2 rounded-xl bg-white border border-slate-300 text-slate-700 text-xs font-bold">پاککردنەوە</button>
+          <button onclick="processPastedExcelText()" class="px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-bold shadow">✓ هێنانی داتاکان بۆ ناو لیست</button>
+        </div>
+      </div>
+
+      <!-- Filter & Print Badges Controls -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <input type="text" id="student-search-input" oninput="renderStudentsAndBadges()" placeholder="گەڕان بەدوای ناو یان کۆد..." class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:border-slate-800 w-56" />
+          <select id="student-filter-grade" onchange="renderStudentsAndBadges()" class="px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white outline-none">
+            <option value="">هەموو پۆلەکان</option>
+          </select>
+          <select id="student-filter-section" onchange="renderStudentsAndBadges()" class="px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white outline-none">
+            <option value="">هەموو هۆبەکان</option>
+          </select>
+        </div>
+
+        <button onclick="printBadgesA4()" class="w-full md:w-auto px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-sm shadow transition flex items-center justify-center gap-2">
+          <span>🖨️ چاپکردنی باجەکان لەسەر پەڕەی A4</span>
+          <span id="badge-count-pill" class="bg-slate-900 text-white text-xs px-2 py-0.5 rounded-full">0</span>
+        </button>
+      </div>
+
+      <!-- Subview Toggle -->
+      <div class="flex items-center justify-between flex-wrap gap-2">
+        <div class="flex items-center gap-2">
+          <button onclick="toggleStudentSubView('table')" id="subview-btn-table" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 text-white">لیستی قوتابییان</button>
+          <button onclick="toggleStudentSubView('badges')" id="subview-btn-badges" class="px-4 py-2 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200">پێشبینینی باجەکانی QR Code</button>
+        </div>
+        <button onclick="switchTab('settings')" class="text-xs font-bold text-indigo-600 hover:underline">🎨 گۆڕینی دیزاینی باج یان لۆگۆ و فۆنت ←</button>
+      </div>
+
+      <!-- Students Table -->
+      <div id="students-table-container" class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-right border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600">
+                <th class="p-3.5">#</th>
+                <th class="p-3.5">کۆدی قوتابی</th>
+                <th class="p-3.5">ناوی تەواو</th>
+                <th class="p-3.5">پۆل</th>
+                <th class="p-3.5">هۆبە</th>
+                <th class="p-3.5 text-center">کردارەکان</th>
+              </tr>
+            </thead>
+            <tbody id="students-table-body" class="divide-y divide-slate-100 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Badges Preview Grid -->
+      <div id="badges-preview-container" class="hidden bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+        <p class="text-xs text-slate-500 mb-4">ئەم باجانە بە شێوەی ٨ باج لە هەر لاپەڕەیەکی A4 (٢ ستوون × ٤ ڕیز) لەگەڵ هێڵی بڕین ئامادەکراون:</p>
+        <div id="badges-preview-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- ==========================================================
+         TAB 3: LIVE QR SCANNER & SHIFT TIME SETTINGS
+         ========================================================== -->
+    <section id="tab-scanner" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="flex items-center gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200">
+            <span class="text-xs font-bold text-slate-600">کاتی دەستپێکی دەوام:</span>
+            <input type="time" id="shift-start-time" value="08:00" onchange="saveShiftSettings()" class="font-mono font-bold text-slate-900 bg-white border border-slate-300 rounded-lg px-2 py-1 text-sm outline-none focus:border-emerald-600" />
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <button onclick="setQuickShift('08:00')" class="px-3 py-2 rounded-xl text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition">☀️ بەیانیان (08:00)</button>
+            <button onclick="setQuickShift('13:00')" class="px-3 py-2 rounded-xl text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 transition">🌇 ئێواران (13:00)</button>
+          </div>
+
+          <div class="flex items-center gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200">
+            <span class="text-xs font-bold text-slate-600">ماوەی لێبووردن بە خولەک:</span>
+            <input type="number" id="grace-minutes" value="10" min="0" max="60" onchange="saveShiftSettings()" class="w-16 font-mono font-bold text-slate-900 bg-white border border-slate-300 rounded-lg px-2 py-1 text-sm text-center outline-none focus:border-emerald-600" />
+          </div>
+        </div>
+
+        <div class="text-xs text-slate-600 bg-emerald-50/80 border border-emerald-200 px-3.5 py-2.5 rounded-xl font-medium">
+          تا کاتژمێر <strong id="deadline-preview" class="font-mono text-emerald-800 text-sm">08:10</strong> بە <strong>«هاتوو»</strong> تۆمار دەکرێت، دوای ئەوە بە <strong>«دواکەوتوو»</strong>.
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-6 bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 flex flex-col">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="font-bold text-slate-900 text-base flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+              کامێرای خوێندنەوەی QR Code
+            </h2>
+            <div class="flex items-center gap-2">
+              <button onclick="switchCameraFacing()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">🔄 گۆڕینی کامێرا</button>
+              <button id="toggle-camera-btn" onclick="toggleCamera()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-sm">▶ کردنەوەی کامێرا</button>
+            </div>
+          </div>
+
+          <div class="relative w-full aspect-[4/3] max-h-[380px] bg-slate-900 rounded-2xl overflow-hidden flex items-center justify-center border-2 border-slate-800">
+            <div id="qr-reader" class="w-full h-full"></div>
+            <div id="camera-placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-center p-6 text-slate-300">
+              <div class="w-16 h-16 rounded-2xl bg-slate-800 flex items-center justify-center mb-3 text-3xl">📷</div>
+              <p class="font-bold text-sm mb-1">کامێرا ئامادەیە بۆ کارکردن</p>
+              <p class="text-xs text-slate-400 max-w-xs mb-4">کلیک لە «کردنەوەی کامێرا» بکە و باجی قوتابییەکان بخەرە بەردەم کامێرای مۆبایلەکە</p>
+              <button onclick="startScanner()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-lg transition">کردنەوەی کامێرا ئێستا</button>
+            </div>
+          </div>
+
+          <div class="mt-4 pt-4 border-t border-slate-100">
+            <label class="block text-xs font-bold text-slate-600 mb-1.5">تۆمارکردنی دەستی یان سکێنەری USB:</label>
+            <div class="flex gap-2">
+              <input type="text" id="manual-scan-input" list="students-datalist" placeholder="ناو یان کۆدی قوتابی بنووسە..." onkeydown="if(event.key==='Enter') handleManualScan()" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-slate-800 outline-none text-sm" />
+              <datalist id="students-datalist"></datalist>
+              <button onclick="handleManualScan()" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm shrink-0">تۆمارکردن</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-6 flex flex-col gap-5">
+          <div id="scan-result-card" class="bg-white rounded-2xl p-5 shadow-sm border-2 border-slate-200 transition-all">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold text-slate-400">دوایین خوێندنەوە</span>
+              <span id="scan-result-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600">چاوەڕوانی باج...</span>
+            </div>
+            <div id="scan-result-body" class="py-4 text-center text-slate-400">
+              <p class="text-sm font-medium">هەر کاتێک QR Codeـی قوتابییەک بخوێنرێتەوە، ناو و زانیارییەکانی بە گەورەیی لێرە دەردەکەوێت.</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-4 gap-2.5">
+            <div class="bg-white p-3 rounded-2xl border border-slate-200 text-center">
+              <div id="stat-total" class="text-xl font-extrabold text-slate-900">0</div>
+              <div class="text-[11px] font-bold text-slate-500">کۆی قوتابییان</div>
+            </div>
+            <div class="bg-emerald-50 p-3 rounded-2xl border border-emerald-200 text-center">
+              <div id="stat-present" class="text-xl font-extrabold text-emerald-700">0</div>
+              <div class="text-[11px] font-bold text-emerald-700">لە کاتی خۆیدا</div>
+            </div>
+            <div class="bg-amber-50 p-3 rounded-2xl border border-amber-200 text-center">
+              <div id="stat-late" class="text-xl font-extrabold text-amber-700">0</div>
+              <div class="text-[11px] font-bold text-amber-700">دواکەوتوو</div>
+            </div>
+            <div class="bg-rose-50 p-3 rounded-2xl border border-rose-200 text-center">
+              <div id="stat-remaining" class="text-xl font-extrabold text-rose-700">0</div>
+              <div class="text-[11px] font-bold text-rose-700">نەهاتوو / ماوە</div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex-1 flex flex-col">
+            <h3 class="font-bold text-slate-800 text-sm mb-3">دوایین تۆمارکراوەکانی ئەمڕۆ</h3>
+            <div id="recent-scans-list" class="space-y-2 max-h-60 overflow-y-auto pr-1">
+              <p class="text-xs text-slate-400 text-center py-6">هێشتا هیچ قوتابییەک تۆمار نەکراوە</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================================
+         TAB 4: DAILY ATTENDANCE & EXCUSED LEAVE
+         ========================================================== -->
+    <section id="tab-attendance" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="flex items-center gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200">
+            <span class="text-xs font-bold text-slate-600">بەروار:</span>
+            <input type="date" id="attendance-date-picker" onchange="renderAttendanceManager()" class="font-mono font-bold text-sm bg-white border border-slate-300 rounded-lg px-2.5 py-1 outline-none" />
+          </div>
+
+          <select id="att-filter-grade" onchange="renderAttendanceManager()" class="px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white outline-none">
+            <option value="">هەموو پۆلەکان</option>
+          </select>
+
+          <select id="att-filter-section" onchange="renderAttendanceManager()" class="px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white outline-none">
+            <option value="">هەموو هۆبەکان</option>
+          </select>
+
+          <input type="text" id="att-search-input" oninput="renderAttendanceManager()" placeholder="گەڕان بە ناو..." class="px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none w-48" />
+        </div>
+
+        <button onclick="markAllUnmarkedAsAbsent()" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-bold shadow-sm transition">
+          ✓ جێگیرکردنی نەهاتووەکان وەک (غائب)
+        </button>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-right border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600">
+                <th class="p-3.5">قوتابی</th>
+                <th class="p-3.5">پۆل / هۆبە</th>
+                <th class="p-3.5">کاتی هاتن</th>
+                <th class="p-3.5">باری ئەمڕۆ</th>
+                <th class="p-3.5 text-center">گۆڕینی بار / تۆمارکردنی مۆڵەت</th>
+              </tr>
+            </thead>
+            <tbody id="attendance-manager-tbody" class="divide-y divide-slate-100 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================================
+         TAB 5: OFFICIAL REPORTS & A4 PRINTING
+         ========================================================== -->
+    <section id="tab-reports" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">جۆری ڕاپۆرت:</label>
+            <select id="report-type" onchange="handleReportTypeChange()" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold bg-slate-50 outline-none">
+              <option value="daily">ڕاپۆرتی ڕۆژانە</option>
+              <option value="weekly">ڕاپۆرتی هەفتانە (٧ ڕۆژ)</option>
+              <option value="monthly">ڕاپۆرتی مانگانە</option>
+            </select>
+          </div>
+
+          <div id="report-date-wrapper">
+            <label id="report-date-label" class="block text-xs font-bold text-slate-600 mb-1">بەروار:</label>
+            <input type="date" id="report-date-input" onchange="generateReport()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono bg-white outline-none" />
+            <input type="month" id="report-month-input" onchange="generateReport()" class="hidden w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono bg-white outline-none" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">پۆل:</label>
+            <select id="report-filter-grade" onchange="generateReport()" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white outline-none">
+              <option value="">هەموو پۆلەکان</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">هۆبە:</label>
+            <select id="report-filter-section" onchange="generateReport()" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white outline-none">
+              <option value="">هەموو هۆبەکان</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">پۆلێنکردنی دەرئەنجام:</label>
+            <select id="report-status-filter" onchange="generateReport()" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold bg-white outline-none">
+              <option value="absent_only">تەنها نەهاتووان (غائبین)</option>
+              <option value="absent_and_leave">نەهاتووان + مۆڵەتدارەکان</option>
+              <option value="late_only">تەنها دواکەوتووان</option>
+              <option value="all">هەموو قوتابییان (ئاماری گشتی)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="printReportA4()" class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm shadow transition flex items-center gap-2">
+              <span>🖨️ چاپکردنی ڕاپۆرت (A4)</span>
+            </button>
+            <button onclick="exportReportExcel()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm transition">
+              📊 هەناردەکردن بۆ Excel
+            </button>
+          </div>
+
+          <button onclick="switchTab('storage')" class="text-xs font-bold text-indigo-600 hover:underline">💾 چوون بۆ بەشی درایڤ و پاشەکەوتکردن ←</button>
+        </div>
+      </div>
+
+      <!-- On-Screen Official Report Preview -->
+      <div id="report-screen-preview" class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200"></div>
+    </section>
+
+    <!-- ==========================================================
+         TAB 6: DRIVE FILE STORAGE, SYNC & MOBILE-TO-PC GUIDE
+         ========================================================== -->
+    <section id="tab-storage" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Left Column (7 cols): Drive File Connection, Auto-Save & Backup/Restore -->
+        <div class="lg:col-span-7 space-y-6">
+          <div class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200 space-y-4">
+            <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+              <div>
+                <h2 class="text-base sm:text-lg font-extrabold text-slate-900">💾 هەڵگرتنی داتا لە فایلی درایڤ / فۆڵدەر</h2>
+                <p class="text-xs text-slate-500 mt-0.5">فایلێکی داتای (.json) لەسەر هەر درایڤێک (D:\, E:\, USB یان Google Drive/OneDrive) دروست بکە یان بیکەرەوە</p>
+              </div>
+              <span id="drive-connection-status" class="px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 shrink-0">خۆکار لە براوزەر</span>
+            </div>
+
+            <div class="bg-indigo-50/70 border border-indigo-200 rounded-2xl p-4 space-y-3">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-bold text-indigo-950">فایلی بەستراوی درایڤ:</span>
+                <span id="connected-drive-filename" class="font-mono font-extrabold text-indigo-700">هیچ فایلێکی درایڤ هەڵنەبژێردراوە</span>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <button onclick="createNewDriveFile()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-sm transition">
+                  ➕ دروستکردنی فایلی نوێ لە درایڤ
+                </button>
+                <button onclick="openExistingDriveFile()" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold shadow-sm transition">
+                  📂 کردنەوەی فایل لە درایڤ
+                </button>
+                <button onclick="saveToConnectedDriveFile(false)" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm transition">
+                  💾 پاشەکەوتکردن لە فایلەکە
+                </button>
+              </div>
+
+              <label class="flex items-center gap-2 text-xs font-bold text-indigo-950 pt-1 cursor-pointer">
+                <input type="checkbox" id="auto-sync-drive-checkbox" onchange="toggleAutoSyncDrive()" class="w-4 h-4 accent-indigo-600 rounded" />
+                <span>پاشەکەوتکردنی خۆکار لە فایلی درایڤ کاتێک قوتابی یان ئامادەبوون تۆمار دەکرێت (ئەگەر فایل بەسترابێتەوە)</span>
+              </label>
+            </div>
+
+            <!-- Classic Download / Upload JSON (Works on ALL browsers & iOS/Android) -->
+            <div class="border-t border-slate-100 pt-4 space-y-3">
+              <h3 class="text-sm font-extrabold text-slate-800">🔄 دابەزاندن و بارکردنی فایلی داتا (بۆ مۆبایل و هەموو براوزەرەکان)</h3>
+              <p class="text-xs text-slate-500">ئەگەر براوزەرەکەت ڕێگەی کردنەوەی ڕاستەوخۆی فایل نادات (وەک هەندێک مۆبایل)، بەم دوو دوگمەیە فایلەکە دابەزێنە یان باربکە:</p>
+              <div class="flex flex-wrap gap-2.5">
+                <button onclick="exportBackupJSON()" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs sm:text-sm font-extrabold shadow-sm transition">
+                  ⬇️ دابەزاندنی فایلی داتا (.json)
+                </button>
+                <label class="cursor-pointer px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-extrabold shadow-sm transition inline-flex items-center gap-1.5">
+                  <span>⬆️ هێنانی فایلی داتا (.json)</span>
+                  <input type="file" accept=".json" onchange="importBackupJSON(event)" class="hidden" />
+                </label>
+              </div>
+            </div>
+
+            <!-- Storage Usage Summary -->
+            <div class="border-t border-slate-100 pt-4 grid grid-cols-3 gap-3 text-center">
+              <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                <div id="storage-count-students" class="text-lg font-extrabold text-slate-900">0</div>
+                <div class="text-[11px] font-bold text-slate-500">قوتابی تۆمارکراو</div>
+              </div>
+              <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                <div id="storage-count-days" class="text-lg font-extrabold text-slate-900">0</div>
+                <div class="text-[11px] font-bold text-slate-500">ڕۆژی تۆمارکراو</div>
+              </div>
+              <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                <div id="storage-size-kb" class="text-lg font-mono font-extrabold text-emerald-700">0 KB</div>
+                <div class="text-[11px] font-bold text-slate-500">قەبارەی داتای ناوخۆ</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column (5 cols): Practical Guide on Mobile-to-PC Transfer & Operation -->
+        <div class="lg:col-span-5 space-y-6">
+          <div class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200 space-y-4">
+            <h2 class="text-base sm:text-lg font-extrabold text-slate-900 border-b border-slate-100 pb-3">
+              📱💻 ڕێنمایی: چۆن بە مۆبایل بارکۆد وەردەگرین و داتا دەگوازینەوە بۆ کۆمپیوتەر؟
+            </h2>
+
+            <div class="space-y-3 text-xs sm:text-sm text-slate-700 leading-relaxed">
+              <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200">
+                <div class="font-extrabold text-emerald-900 mb-1">١. چۆن لەسەر مۆبایل و کۆمپیوتەر کار دەکات؟</div>
+                <p class="text-xs text-slate-700">ئەم بەرنامەیە یەک فایلە و بەبێ ئینتەرنێتیش کار دەکات. لەسەر کۆمپیوتەر دەتوانیت لیستی قوتابییان بهێنیتە ناو، باجەکان لەسەر A4 چاپ بکەیت و ڕاپۆرتە فەرمییەکان دەربهێنیت؛ لەسەر مۆبایلیش لە دەرگای قوتابخانە کامێرا دەکەیتەوە بۆ خوێندنەوەی QR Codeـی باجی قوتابییان.</p>
+              </div>
+
+              <div class="p-3.5 rounded-xl bg-sky-50/70 border border-sky-200">
+                <div class="font-extrabold text-sky-900 mb-1">٢. چۆن داتای وەرگیراو بە مۆبایل بگوازینەوە بۆ کۆمپیوتەر؟</div>
+                <ul class="list-disc pr-4 space-y-1 text-xs text-slate-700">
+                  <li><strong>ڕێگەی فایلی داتا (.json):</strong> لە کۆتایی دەوام لە مۆبایلەکە کلیک لە <em>«دابەزاندنی فایلی داتا (.json)»</em> بکە، فایلەکە بە واتسئەپ، تێلەگرام، بلوتووس، یان Google Drive بنێرە بۆ کۆمپیوتەرەکە و لە بەشی <em>«هێنانی فایلی داتا»</em> بیکەرەوە؛ هەموو هاتوو، دواکەوتوو، مۆڵەت و غیابەکان ڕاستەوخۆ تێکەڵ دەبن.</li>
+                  <li><strong>ڕێگەی فایلی ئێکسڵ (.xlsx):</strong> لە بەشی <em>«ڕاپۆرت و چاپکردن»</em> دەتوانیت ڕاستەوخۆ ڕاپۆرتەکە بکەیتە Excel بۆ ئەرشیفکردن.</li>
+                  <li><strong>بەکارهێنانی ڕاستەوخۆ لە درایڤ لەسەر کۆمپیوتەر:</strong> لەسەر کۆمپیوتەر (Chrome/Edge) دوگمەی <em>«دروستکردنی فایلی نوێ لە درایڤ»</em> دابگرە و لە فۆڵدەری Google Drive یان درایڤی D پاشەکەوتی بکە تا لە هەر کاتێکدا لەو فایلەدا بمێنێتەوە.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- DEDICATED A4 PRINT CONTAINERS -->
+  <div id="print-badges-area" class="hidden"></div>
+  <div id="print-report-area" class="hidden"></div>
+
+  <!-- APPLICATION LOGIC -->
+  <script>
+    // ==========================================
+    // 1. STATE, MULTI-LAYER PERSISTENCE (IndexedDB + localStorage + window.name + Drive)
+    // ==========================================
+    const STORAGE_KEYS = {
+      STUDENTS: 'kurdish_school_qr_v3_students',
+      ATTENDANCE: 'kurdish_school_qr_v3_attendance',
+      SETTINGS: 'kurdish_school_qr_v3_settings'
+    };
+
+    const IDB_CONFIG = {
+      DB_NAME: 'KurdishSchoolQR_DB_v3',
+      STORE_NAME: 'app_state',
+      RECORD_KEY: 'main_state'
+    };
+
+    const WINDOW_NAME_PREFIX = 'KURDISH_SCHOOL_QR_V3::';
+
+    let students = [];
+    let attendance = {};
+    let settings = {
+      line1: 'وەزارەتی پەروەردە',
+      line2: 'بەڕێوەبەرایەتی گشتی پەروەردەی هەولێر',
+      line3: 'بەڕێوەبەرایەتی پەروەردەی شەقڵاوە',
+      line4: 'ئامادەیی ڕۆژئاوای تێکەڵاو',
+      academicYear: '٢٠٢٦ - ٢٠٢٧',
+      principalName: 'بەڕێوەبەری قوتابخانە',
+      ministryLogo: '',
+      schoolLogo: '',
+      badgeTemplate: 'classic',
+      fontChoice: 'default',
+      customFontName: '',
+      customFontData: '',
+      fontScale: 100,
+      startTime: '08:00',
+      graceMinutes: 10,
+      autoSyncDrive: true
+    };
+
+    let connectedDriveFileHandle = null;
+    let idbReadyPromise = null;
+    let lastStorageEngineLabel = 'IndexedDB + localStorage';
+
+    // QR Scanner state
+    let html5QrCode = null;
+    let isScanning = false;
+    let currentFacingMode = 'environment';
+    let lastScannedCode = '';
+    let lastScannedTimestamp = 0;
+    let currentStudentSubView = 'table';
+    let lastGeneratedReportRows = [];
+    let lastGeneratedReportTitle = '';
+
+    function openAppIndexedDB() {
+      if (idbReadyPromise) return idbReadyPromise;
+      idbReadyPromise = new Promise((resolve) => {
+        if (!('indexedDB' in window)) {
+          resolve(null);
+          return;
+        }
+        try {
+          const req = indexedDB.open(IDB_CONFIG.DB_NAME, 1);
+          req.onupgradeneeded = (event) => {
+            const db = event.target.result;
+            if (!db.objectStoreNames.contains(IDB_CONFIG.STORE_NAME)) {
+              db.createObjectStore(IDB_CONFIG.STORE_NAME);
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => resolve(null);
+        } catch (err) {
+          resolve(null);
+        }
+      });
+      return idbReadyPromise;
+    }
+
+    async function writeStateToIndexedDB(payload) {
+      const db = await openAppIndexedDB();
+      if (!db) return false;
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction(IDB_CONFIG.STORE_NAME, 'readwrite');
+          const store = tx.objectStore(IDB_CONFIG.STORE_NAME);
+          const putReq = store.put(payload, IDB_CONFIG.RECORD_KEY);
+          putReq.onsuccess = () => resolve(true);
+          putReq.onerror = () => resolve(false);
+          tx.onabort = () => resolve(false);
+        } catch (e) {
+          resolve(false);
+        }
+      });
+    }
+
+    async function readStateFromIndexedDB() {
+      const db = await openAppIndexedDB();
+      if (!db) return null;
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction(IDB_CONFIG.STORE_NAME, 'readonly');
+          const store = tx.objectStore(IDB_CONFIG.STORE_NAME);
+          const req = store.get(IDB_CONFIG.RECORD_KEY);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        } catch (e) {
+          resolve(null);
+        }
+      });
+    }
+
+    function writeWindowNameMirror(payload) {
+      try {
+        // Keep a lightweight mirror in window.name (excluding huge base64 font if > 500KB)
+        const lightCopy = {
+          app: payload.app,
+          version: payload.version,
+          exportedAt: payload.exportedAt,
+          students: payload.students,
+          attendance: payload.attendance,
+          settings: {
+            ...payload.settings,
+            customFontData: payload.settings.customFontData && payload.settings.customFontData.length > 400000 ? '' : payload.settings.customFontData
+          }
+        };
+        const serialized = WINDOW_NAME_PREFIX + JSON.stringify(lightCopy);
+        if (serialized.length < 4500000) {
+          window.name = serialized;
+        }
+      } catch (e) {}
+    }
+
+    function readWindowNameMirror() {
+      try {
+        if (typeof window.name === 'string' && window.name.startsWith(WINDOW_NAME_PREFIX)) {
+          const raw = window.name.slice(WINDOW_NAME_PREFIX.length);
+          return JSON.parse(raw);
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    // ==========================================
+    // 2. INITIALIZATION & GUARANTEED RESTORATION
+    // ==========================================
+    window.addEventListener('DOMContentLoaded', async () => {
+      await hydrateAllStoresOnStartup();
+      applySavedFontSettings();
+      populateSchoolSettingsUI();
+      initDateInputs();
+      updateClock();
+      setInterval(updateClock, 1000);
+      updateDeadlinePreview();
+      refreshAllUI();
+      await persistAllState({ syncDrive: false });
+    });
+
+    // Flush state when tab is hidden, navigated away from, or closed
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        persistAllState({ syncDrive: true });
+      }
+    });
+    window.addEventListener('pagehide', () => {
+      persistAllState({ syncDrive: true });
+    });
+    window.addEventListener('beforeunload', () => {
+      persistAllState({ syncDrive: true });
+    });
+
+    function mergeStateCandidate(candidate) {
+      if (!candidate || typeof candidate !== 'object') return;
+
+      if (Array.isArray(candidate.students) && candidate.students.length > 0) {
+        if (students.length === 0 || candidate.students.length >= students.length) {
+          students = candidate.students;
+        }
+      }
+
+      if (candidate.attendance && typeof candidate.attendance === 'object') {
+        Object.entries(candidate.attendance).forEach(([dKey, dMap]) => {
+          if (!dMap || typeof dMap !== 'object') return;
+          if (!attendance[dKey]) {
+            attendance[dKey] = { ...dMap };
+          } else {
+            Object.entries(dMap).forEach(([stuId, rec]) => {
+              if (!attendance[dKey][stuId]) {
+                attendance[dKey][stuId] = rec;
+              }
+            });
+          }
+        });
+      }
+
+      if (candidate.settings && typeof candidate.settings === 'object') {
+        const s = candidate.settings;
+        settings = {
+          ...settings,
+          ...s,
+          ministryLogo: s.ministryLogo || settings.ministryLogo || '',
+          schoolLogo: s.schoolLogo || settings.schoolLogo || '',
+          customFontData: s.customFontData || settings.customFontData || '',
+          customFontName: s.customFontName || settings.customFontName || ''
+        };
+      }
+    }
+
+    function readLocalStorageCandidate() {
+      try {
+        const rawSettings = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+        const rawStudents = localStorage.getItem(STORAGE_KEYS.STUDENTS);
+        const rawAttendance = localStorage.getItem(STORAGE_KEYS.ATTENDANCE);
+        if (!rawSettings && !rawStudents && !rawAttendance) return null;
+
+        return {
+          students: rawStudents ? JSON.parse(rawStudents) : [],
+          attendance: rawAttendance ? JSON.parse(rawAttendance) : {},
+          settings: rawSettings ? JSON.parse(rawSettings) : {}
+        };
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function hydrateAllStoresOnStartup() {
+      // Check IndexedDB FIRST (preserves large images/fonts and survives sandboxed reloads)
+      const idbState = await readStateFromIndexedDB();
+      const lsState = readLocalStorageCandidate();
+      const winState = readWindowNameMirror();
+
+      const enginesActive = [];
+      if (idbState) enginesActive.push('IndexedDB');
+      if (lsState) enginesActive.push('localStorage');
+      if (winState) enginesActive.push('window.name');
+      lastStorageEngineLabel = enginesActive.length ? enginesActive.join(' + ') : 'IndexedDB + localStorage';
+
+      // Merge in priority order: window.name -> localStorage -> IndexedDB (IndexedDB wins on rich media/latest full state)
+      if (winState) mergeStateCandidate(winState);
+      if (lsState) mergeStateCandidate(lsState);
+      if (idbState) mergeStateCandidate(idbState);
+    }
+
+    function setSaveStatusBadge(text, mode = 'ok') {
+      const el = document.getElementById('save-status-indicator');
+      if (!el) return;
+      if (mode === 'ok') {
+        el.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/30';
+        el.innerHTML = `<span>✓</span><span>${text}</span>`;
+      } else {
+        el.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30';
+        el.innerHTML = `<span>●</span><span>${text}</span>`;
+      }
+    }
+
+    async function persistAllState({ syncDrive = true } = {}) {
+      setSaveStatusBadge('پاشەکەوت دەکرێت...', 'saving');
+      const fullPayload = buildFullBackupPayload();
+
+      // 1. Always write full payload (including logos and custom font) to IndexedDB
+      const idbOk = await writeStateToIndexedDB(fullPayload);
+
+      // 2. Write to localStorage safely
+      let lsOk = false;
+      try {
+        localStorage.setItem(STORAGE_KEYS.STUDENTS, JSON.stringify(students));
+        localStorage.setItem(STORAGE_KEYS.ATTENDANCE, JSON.stringify(attendance));
+        const lightSettings = { ...settings };
+        if (lightSettings.customFontData && lightSettings.customFontData.length > 500000) {
+          lightSettings.customFontData = '';
+        }
+        localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(lightSettings));
+        lsOk = true;
+      } catch (e) {
+        try {
+          const minimalSettings = { ...settings, customFontData: '', ministryLogo: '', schoolLogo: '' };
+          localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(minimalSettings));
+          lsOk = true;
+        } catch (inner) {
+          lsOk = false;
+        }
+      }
+
+      // 3. Mirror into window.name
+      writeWindowNameMirror(fullPayload);
+
+      const activeList = [];
+      if (idbOk) activeList.push('IndexedDB');
+      if (lsOk) activeList.push('localStorage');
+      activeList.push('window.name');
+      lastStorageEngineLabel = activeList.join(' + ');
+
+      setSaveStatusBadge('پاشەکەوتکراوە', 'ok');
+      updateStorageSummaryUI();
+
+      if (syncDrive) {
+        triggerAutoDriveSyncIfEnabled();
+      }
+    }
+
+    function saveStudents() {
+      persistAllState({ syncDrive: true });
+    }
+
+    function saveAttendance() {
+      persistAllState({ syncDrive: true });
+    }
+
+    async function runPersistenceDiagnosticTest() {
+      await persistAllState({ syncDrive: false });
+      const checkIdb = await readStateFromIndexedDB();
+      const checkLs = readLocalStorageCandidate();
+      const studentCount = students.length;
+      const daysCount = Object.keys(attendance).length;
+      const hasFont = Boolean(settings.customFontName && settings.customFontData);
+      const hasLogos = Boolean(settings.ministryLogo || settings.schoolLogo);
+
+      showToast(
+        `پشکنین تەواو بوو: IndexedDB (${checkIdb ? 'چالاک ✓' : 'نەبوو'}), localStorage (${checkLs ? 'چالاک ✓' : 'نەبوو'}) | قوتابی: ${studentCount}، ڕۆژ: ${daysCount}، لۆگۆ: ${hasLogos ? 'هەیە' : 'نییە'}، فۆنت: ${hasFont ? settings.customFontName : 'بنەڕەتی'}`,
+        'success'
+      );
+    }
+
+    function getTodayISO() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function initDateInputs() {
+      const today = getTodayISO();
+      document.getElementById('today-date-label').textContent = today;
+      document.getElementById('attendance-date-picker').value = today;
+      document.getElementById('report-date-input').value = today;
+      document.getElementById('report-month-input').value = today.slice(0, 7);
+    }
+
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('live-clock').textContent = now.toLocaleTimeString('en-GB', { hour12: false });
+    }
+
+    // ==========================================
+    // 3. SCHOOL INFO, LOGOS, CUSTOM FONT & 6 BADGE TEMPLATES
+    // ==========================================
+    function populateSchoolSettingsUI() {
+      document.getElementById('cfg-line1').value = settings.line1;
+      document.getElementById('cfg-line2').value = settings.line2;
+      document.getElementById('cfg-line3').value = settings.line3;
+      document.getElementById('cfg-line4').value = settings.line4;
+      document.getElementById('cfg-academic-year').value = settings.academicYear;
+      document.getElementById('cfg-principal-name').value = settings.principalName;
+
+      document.getElementById('shift-start-time').value = settings.startTime;
+      document.getElementById('grace-minutes').value = settings.graceMinutes;
+      document.getElementById('auto-sync-drive-checkbox').checked = settings.autoSyncDrive !== false;
+
+      updateHeaderBranding();
+      renderLogoPreviews();
+      updateTemplateSelectionUI();
+      renderSampleBadgePreview();
+      updateDriveStatusUI();
+    }
+
+    function saveSchoolSettings(showNotification = false) {
+      settings.line1 = document.getElementById('cfg-line1').value.trim();
+      settings.line2 = document.getElementById('cfg-line2').value.trim();
+      settings.line3 = document.getElementById('cfg-line3').value.trim();
+      settings.line4 = document.getElementById('cfg-line4').value.trim();
+      settings.academicYear = document.getElementById('cfg-academic-year').value.trim();
+      settings.principalName = document.getElementById('cfg-principal-name').value.trim();
+
+      persistAllState({ syncDrive: true });
+      updateHeaderBranding();
+      renderSampleBadgePreview();
+      if (showNotification) {
+        showToast('زانیارییەکانی قوتابخانە بە سەرکەوتوویی پاشەکەوت کران', 'success');
+      }
+    }
+
+    function updateHeaderBranding() {
+      document.getElementById('header-school-title').textContent = settings.line4 || 'قوتابخانە';
+      document.getElementById('header-academic-year').textContent = settings.academicYear || '';
+      const headerLogoBox = document.getElementById('header-school-logo-box');
+      if (settings.schoolLogo) {
+        headerLogoBox.innerHTML = `<img src="${settings.schoolLogo}" alt="School Logo" class="w-full h-full object-contain bg-white p-0.5 rounded-lg" />`;
+      } else {
+        headerLogoBox.innerHTML = `
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
+          </svg>`;
+      }
+    }
+
+    function handleLogoUpload(event, target) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const rawDataUrl = e.target.result;
+
+        if (file.type === 'image/svg+xml' || file.name.toLowerCase().endsWith('.svg')) {
+          if (target === 'ministry') settings.ministryLogo = rawDataUrl;
+          else settings.schoolLogo = rawDataUrl;
+          persistAllState({ syncDrive: true });
+          renderLogoPreviews();
+          updateHeaderBranding();
+          renderSampleBadgePreview();
+          showToast('لۆگۆی SVG بە سەرکەوتوویی بارکرا', 'success');
+          return;
+        }
+
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement('canvas');
+          const MAX_DIM = 400;
+          let w = img.width || 300;
+          let h = img.height || 300;
+          if (w > h) {
+            if (w > MAX_DIM) { h = Math.round(h * (MAX_DIM / w)); w = MAX_DIM; }
+          } else {
+            if (h > MAX_DIM) { w = Math.round(w * (MAX_DIM / h)); h = MAX_DIM; }
+          }
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.clearRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          const processedDataUrl = canvas.toDataURL('image/png', 0.92);
+
+          if (target === 'ministry') settings.ministryLogo = processedDataUrl;
+          else settings.schoolLogo = processedDataUrl;
+
+          persistAllState({ syncDrive: true });
+          renderLogoPreviews();
+          updateHeaderBranding();
+          renderSampleBadgePreview();
+          showToast('لۆگۆ بە سەرکەوتوویی بارکرا و پاشەکەوت کرا', 'success');
+        };
+        img.onerror = function() {
+          if (target === 'ministry') settings.ministryLogo = rawDataUrl;
+          else settings.schoolLogo = rawDataUrl;
+          persistAllState({ syncDrive: true });
+          renderLogoPreviews();
+          updateHeaderBranding();
+          renderSampleBadgePreview();
+          showToast('لۆگۆ بارکرا', 'success');
+        };
+        img.src = rawDataUrl;
+      };
+      reader.readAsDataURL(file);
+      event.target.value = '';
+    }
+
+    function removeLogo(target) {
+      if (target === 'ministry') settings.ministryLogo = '';
+      else settings.schoolLogo = '';
+      persistAllState({ syncDrive: true });
+      renderLogoPreviews();
+      updateHeaderBranding();
+      renderSampleBadgePreview();
+      showToast('لۆگۆ سڕایەوە', 'info');
+    }
+
+    function renderLogoPreviews() {
+      const minBox = document.getElementById('ministry-logo-preview');
+      const schBox = document.getElementById('school-logo-preview');
+
+      minBox.innerHTML = settings.ministryLogo
+        ? `<img src="${settings.ministryLogo}" class="w-full h-full object-contain" />`
+        : `<span class="text-xs text-slate-400">بێ لۆگۆ</span>`;
+
+      schBox.innerHTML = settings.schoolLogo
+        ? `<img src="${settings.schoolLogo}" class="w-full h-full object-contain" />`
+        : `<span class="text-xs text-slate-400">بێ لۆگۆ</span>`;
+    }
+
+    function handleCustomFontUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const fontCleanName = file.name.replace(/\.[^/.]+$/, "");
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const fontDataUrl = e.target.result;
+        settings.customFontName = fontCleanName;
+        settings.customFontData = fontDataUrl;
+        settings.fontChoice = 'custom';
+        persistAllState({ syncDrive: true });
+        applySavedFontSettings();
+        showToast(`فۆنتی «${fontCleanName}» بە سەرکەوتوویی بارکرا و پاشەکەوت کرا!`, 'success');
+      };
+      reader.readAsDataURL(file);
+      event.target.value = '';
+    }
+
+    function handleFontSelectChange() {
+      settings.fontChoice = document.getElementById('font-selector').value;
+      persistAllState({ syncDrive: true });
+      applySavedFontSettings();
+    }
+
+    function handleFontScaleChange(val) {
+      settings.fontScale = parseInt(val, 10) || 100;
+      document.getElementById('font-scale-label').textContent = `${settings.fontScale}%`;
+      document.documentElement.style.fontSize = `${(settings.fontScale / 100) * 16}px`;
+      persistAllState({ syncDrive: true });
+    }
+
+    async function applySavedFontSettings() {
+      const styleTag = document.getElementById('dynamic-font-style');
+      const selector = document.getElementById('font-selector');
+      const delBtn = document.getElementById('delete-custom-font-btn');
+      const slider = document.getElementById('font-scale-slider');
+      const statusNote = document.getElementById('font-status-note');
+
+      let optionsHtml = `
+        <option value="default">فۆنتی بنەڕەتی (Noto Sans Arabic)</option>
+        <option value="vazirmatn">فۆنتی مۆدێرن (Vazirmatn)</option>
+      `;
+      if (settings.customFontData && settings.customFontName) {
+        optionsHtml += `<option value="custom">⭐ فۆنتی بارکراو (${escapeHTML(settings.customFontName)})</option>`;
+        delBtn.classList.remove('hidden');
+      } else {
+        delBtn.classList.add('hidden');
+      }
+      selector.innerHTML = optionsHtml;
+      selector.value = settings.fontChoice;
+
+      let fontFamilyStack = `'Noto Sans Arabic', 'Vazirmatn', Tahoma, sans-serif`;
+      let fontFaceCss = '';
+      let activeLabel = 'Noto Sans Arabic';
+
+      if (settings.fontChoice === 'custom' && settings.customFontData) {
+        fontFaceCss = `
+          @font-face {
+            font-family: 'CustomKurdishUserFont';
+            src: url('${settings.customFontData}');
+            font-display: swap;
+          }
+        `;
+        fontFamilyStack = `'CustomKurdishUserFont', 'Noto Sans Arabic', sans-serif`;
+        activeLabel = `فۆنتی بارکراو: ${settings.customFontName}`;
+
+        // Also register via FontFace API for immediate browser rendering
+        if ('FontFace' in window) {
+          try {
+            const loadedFace = new FontFace('CustomKurdishUserFont', `url(${settings.customFontData})`);
+            await loadedFace.load();
+            document.fonts.add(loadedFace);
+          } catch (e) {}
+        }
+      } else if (settings.fontChoice === 'vazirmatn') {
+        fontFamilyStack = `'Vazirmatn', 'Noto Sans Arabic', sans-serif`;
+        activeLabel = 'Vazirmatn';
+      }
+
+      statusNote.innerHTML = `فۆنتی چالاکی ئێستا: <strong>${escapeHTML(activeLabel)}</strong>`;
+
+      styleTag.textContent = `
+        ${fontFaceCss}
+        :root {
+          --app-font: ${fontFamilyStack};
+        }
+        body, input, select, textarea, button, table, .badge-card-root {
+          font-family: ${fontFamilyStack} !important;
+        }
+      `;
+
+      const scale = settings.fontScale || 100;
+      slider.value = scale;
+      document.getElementById('font-scale-label').textContent = `${scale}%`;
+      document.documentElement.style.fontSize = `${(scale / 100) * 16}px`;
+    }
+
+    // ==========================================
+    // 4. SIX (6) BADGE DESIGN TEMPLATES & A4 PRINTING
+    // ==========================================
+    function selectBadgeTemplate(tplId) {
+      settings.badgeTemplate = tplId;
+      persistAllState({ syncDrive: true });
+      updateTemplateSelectionUI();
+      renderSampleBadgePreview();
+      if (currentStudentSubView === 'badges') {
+        renderBadgesGrid('badges-preview-grid', getFilteredStudents());
+      }
+    }
+
+    function updateTemplateSelectionUI() {
+      const templates = ['classic', 'modern', 'emerald', 'royal', 'violet', 'minimal'];
+      templates.forEach(t => {
+        const btn = document.getElementById(`tpl-btn-${t}`);
+        if (!btn) return;
+        if (t === settings.badgeTemplate) {
+          btn.className = 'tpl-select-btn p-2.5 rounded-xl border-2 border-emerald-600 bg-emerald-50/70 text-right transition shadow-sm';
+        } else {
+          btn.className = 'tpl-select-btn p-2.5 rounded-xl border-2 border-slate-200 hover:border-slate-300 bg-white text-right transition';
+        }
+      });
+    }
+
+    function renderSampleBadgePreview() {
+      const sampleStudent = students[0] || {
+        id: '1',
+        name: 'ابراهيم سعد عبدالحكيم سعيد',
+        grade: 'پۆلی دەیەمی زانستی',
+        section: ''
+      };
+      renderBadgesGrid('live-sample-badge-container', [sampleStudent], true);
+    }
+
+    function buildBadgeCardHTML(student, qrContainerId) {
+      const tpl = settings.badgeTemplate || 'classic';
+      const minLogoLight = settings.ministryLogo
+        ? `<img src="${settings.ministryLogo}" class="w-9 h-9 object-contain bg-white rounded-md p-0.5 shrink-0" />`
+        : `<div class="w-8 h-8 rounded-md bg-white/15 border border-white/25 flex items-center justify-center text-[9px] font-bold shrink-0">وەزارەت</div>`;
+
+      const schLogoLight = settings.schoolLogo
+        ? `<img src="${settings.schoolLogo}" class="w-9 h-9 object-contain bg-white rounded-md p-0.5 shrink-0" />`
+        : `<div class="w-8 h-8 rounded-md bg-white/15 border border-white/25 flex items-center justify-center text-[9px] font-bold shrink-0">قوتابخانە</div>`;
+
+      const minLogoDark = settings.ministryLogo
+        ? `<img src="${settings.ministryLogo}" class="w-9 h-9 object-contain shrink-0" />`
+        : ``;
+
+      const schLogoDark = settings.schoolLogo
+        ? `<img src="${settings.schoolLogo}" class="w-9 h-9 object-contain shrink-0" />`
+        : ``;
+
+      const hierarchyLinesHtml = `
+        <div class="text-[9px] leading-tight font-bold opacity-95">${escapeHTML(settings.line1)}</div>
+        <div class="text-[8.5px] leading-tight opacity-90">${escapeHTML(settings.line2)}</div>
+        <div class="text-[8.5px] leading-tight opacity-90">${escapeHTML(settings.line3)}</div>
+        <div class="text-[10.5px] leading-tight font-extrabold mt-0.5">${escapeHTML(settings.line4)}</div>
+      `;
+
+      const classLineText = `${escapeHTML(student.grade)}${student.section ? ' • هۆبە: ' + escapeHTML(student.section) : ''}`;
+
+      if (tpl === 'classic') {
+        return `
+          <div class="badge-card-root border-2 border-blue-950 rounded-xl overflow-hidden bg-white flex flex-col justify-between shadow-sm">
+            <div class="bg-blue-950 text-white px-2.5 py-2 border-b-2 border-amber-400 flex items-center justify-between gap-1.5">
+              ${minLogoLight}
+              <div class="text-center flex-1">${hierarchyLinesHtml}</div>
+              ${schLogoLight}
+            </div>
+            <div class="p-2.5 flex items-center justify-between gap-2.5 bg-gradient-to-b from-slate-50 to-white">
+              <div class="flex-1 text-right space-y-1">
+                <span class="inline-block px-2 py-0.5 rounded bg-amber-100 text-amber-950 text-[10px] font-extrabold border border-amber-300">ناسنامەی قوتابی • ${escapeHTML(settings.academicYear)}</span>
+                <div class="text-sm font-extrabold text-slate-950 leading-snug">${escapeHTML(student.name)}</div>
+                <div class="text-xs font-bold text-blue-900">${classLineText}</div>
+                <div class="text-[11px] font-mono font-bold text-slate-700">کۆد: <span class="bg-slate-200 px-1.5 py-0.5 rounded text-slate-950">${escapeHTML(student.id)}</span></div>
+              </div>
+              <div id="${qrContainerId}" class="w-20 h-20 shrink-0 flex items-center justify-center p-1 bg-white border-2 border-blue-950 rounded-lg"></div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (tpl === 'modern') {
+        return `
+          <div class="badge-card-root border-2 border-teal-700 rounded-2xl overflow-hidden bg-white flex flex-col justify-between shadow-sm">
+            <div class="bg-gradient-to-l from-slate-900 via-teal-900 to-teal-700 text-white px-2.5 py-2 flex items-center justify-between gap-1.5">
+              ${minLogoLight}
+              <div class="text-center flex-1">${hierarchyLinesHtml}</div>
+              ${schLogoLight}
+            </div>
+            <div class="p-2.5 flex items-center justify-between gap-2.5">
+              <div class="flex-1 text-right space-y-1">
+                <div class="text-[10px] font-bold text-teal-700">باجی زیرەکی هاتووچۆ (${escapeHTML(settings.academicYear)})</div>
+                <div class="text-sm font-extrabold text-slate-900 leading-snug">${escapeHTML(student.name)}</div>
+                <div class="text-xs font-semibold text-slate-700">${classLineText}</div>
+                <div class="inline-flex items-center gap-1 mt-0.5 px-2.5 py-0.5 rounded-full bg-teal-50 border border-teal-200 text-teal-900 font-mono text-[11px] font-extrabold">کۆد: ${escapeHTML(student.id)}</div>
+              </div>
+              <div id="${qrContainerId}" class="w-20 h-20 shrink-0 flex items-center justify-center p-1 bg-teal-50/50 border border-teal-300 rounded-xl"></div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (tpl === 'emerald') {
+        return `
+          <div class="badge-card-root border-2 border-emerald-800 rounded-xl overflow-hidden bg-white flex flex-col justify-between shadow-sm">
+            <div class="bg-emerald-900 text-white px-2.5 py-2 border-b-2 border-yellow-400 flex items-center justify-between gap-1.5">
+              ${minLogoLight}
+              <div class="text-center flex-1">${hierarchyLinesHtml}</div>
+              ${schLogoLight}
+            </div>
+            <div class="p-2.5 flex items-center justify-between gap-2.5 bg-emerald-50/20">
+              <div class="flex-1 text-right space-y-1">
+                <div class="text-[10px] font-extrabold text-emerald-800">ساڵی خوێندنی ${escapeHTML(settings.academicYear)}</div>
+                <div class="text-sm font-extrabold text-slate-950 leading-snug">${escapeHTML(student.name)}</div>
+                <div class="text-xs font-bold text-slate-700">${classLineText}</div>
+                <div class="text-[11px] font-mono font-bold text-emerald-950">کۆد: ${escapeHTML(student.id)}</div>
+              </div>
+              <div id="${qrContainerId}" class="w-20 h-20 shrink-0 flex items-center justify-center p-1 bg-white border-2 border-emerald-700 rounded-lg"></div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (tpl === 'royal') {
+        return `
+          <div class="badge-card-root border-2 border-amber-500 rounded-xl overflow-hidden bg-slate-950 text-white flex flex-col justify-between shadow-sm">
+            <div class="bg-gradient-to-r from-amber-500/20 via-amber-400/10 to-amber-500/20 px-2.5 py-2 border-b border-amber-500/50 flex items-center justify-between gap-1.5">
+              ${minLogoLight}
+              <div class="text-center flex-1 text-amber-100">${hierarchyLinesHtml}</div>
+              ${schLogoLight}
+            </div>
+            <div class="p-2.5 flex items-center justify-between gap-2.5">
+              <div class="flex-1 text-right space-y-1">
+                <div class="text-[10px] font-bold text-amber-400">باجی فەرمی قوتابی • ${escapeHTML(settings.academicYear)}</div>
+                <div class="text-sm font-extrabold text-white leading-snug">${escapeHTML(student.name)}</div>
+                <div class="text-xs font-semibold text-slate-300">${classLineText}</div>
+                <div class="text-[11px] font-mono font-bold text-amber-300">کۆد: ${escapeHTML(student.id)}</div>
+              </div>
+              <div id="${qrContainerId}" class="w-20 h-20 shrink-0 flex items-center justify-center p-1 bg-white border-2 border-amber-400 rounded-lg"></div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (tpl === 'violet') {
+        return `
+          <div class="badge-card-root border-2 border-indigo-800 rounded-2xl overflow-hidden bg-white flex flex-col justify-between shadow-sm">
+            <div class="bg-gradient-to-l from-indigo-950 via-purple-900 to-indigo-800 text-white px-2.5 py-2 flex items-center justify-between gap-1.5">
+              ${minLogoLight}
+              <div class="text-center flex-1">${hierarchyLinesHtml}</div>
+              ${schLogoLight}
+            </div>
+            <div class="p-2.5 flex items-center justify-between gap-2.5 bg-indigo-50/30">
+              <div class="flex-1 text-right space-y-1">
+                <span class="inline-block px-2 py-0.5 rounded bg-purple-100 text-purple-900 text-[10px] font-extrabold">${escapeHTML(settings.academicYear)}</span>
+                <div class="text-sm font-extrabold text-slate-950 leading-snug">${escapeHTML(student.name)}</div>
+                <div class="text-xs font-bold text-indigo-900">${classLineText}</div>
+                <div class="text-[11px] font-mono font-bold text-slate-700">کۆد: ${escapeHTML(student.id)}</div>
+              </div>
+              <div id="${qrContainerId}" class="w-20 h-20 shrink-0 flex items-center justify-center p-1 bg-white border-2 border-indigo-700 rounded-xl"></div>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="badge-card-root border-2 border-slate-900 rounded-lg overflow-hidden bg-white flex flex-col justify-between">
+          <div class="px-2.5 py-1.5 border-b border-slate-300 bg-slate-50 flex items-center justify-between gap-1.5 text-slate-950">
+            ${minLogoDark}
+            <div class="text-center flex-1">${hierarchyLinesHtml}</div>
+            ${schLogoDark}
+          </div>
+          <div class="p-2.5 flex items-center justify-between gap-2.5">
+            <div class="flex-1 text-right space-y-0.5">
+              <div class="text-[10px] font-bold text-slate-500">ساڵی خوێندن: ${escapeHTML(settings.academicYear)}</div>
+              <div class="text-sm font-extrabold text-black leading-snug">${escapeHTML(student.name)}</div>
+              <div class="text-xs font-bold text-slate-800">${classLineText}</div>
+              <div class="text-xs font-mono font-extrabold text-black pt-0.5">کۆد: ${escapeHTML(student.id)}</div>
+            </div>
+            <div id="${qrContainerId}" class="w-20 h-20 shrink-0 flex items-center justify-center p-1 bg-white border border-slate-400 rounded"></div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderBadgesGrid(containerId, list, isSingleSample = false) {
+      const container = document.getElementById(containerId);
+      if (list.length === 0) {
+        container.innerHTML = '<p class="text-sm text-slate-400 col-span-2 text-center py-6">هیچ قوتابییەک نییە بۆ دروستکردنی باج.</p>';
+        return;
+      }
+
+      container.innerHTML = list.map((s, index) => {
+        const qrId = `${containerId}-qr-${index}`;
+        const cardInner = buildBadgeCardHTML(s, qrId);
+        return isSingleSample
+          ? cardInner
+          : `<div class="badge-cut-wrapper">${cardInner}</div>`;
+      }).join('');
+
+      list.forEach((s, index) => {
+        const qrTarget = document.getElementById(`${containerId}-qr-${index}`);
+        if (qrTarget && typeof QRCode !== 'undefined') {
+          new QRCode(qrTarget, {
+            text: String(s.id),
+            width: 72,
+            height: 72,
+            colorDark: "#000000",
+            colorLight: "#ffffff",
+            correctLevel: QRCode.CorrectLevel.M
+          });
+        }
+      });
+    }
+
+    function printBadgesA4() {
+      const filtered = getFilteredStudents();
+      if (filtered.length === 0) {
+        showToast('هیچ قوتابییەک نییە بۆ چاپکردن!', 'warning');
+        return;
+      }
+
+      const printArea = document.getElementById('print-badges-area');
+      printArea.innerHTML = `<div id="print-badges-grid" class="badges-grid-print"></div>`;
+      renderBadgesGrid('print-badges-grid', filtered, false);
+
+      document.body.classList.add('printing-badges');
+      setTimeout(() => {
+        window.print();
+        document.body.classList.remove('printing-badges');
+      }, 300);
+    }
+
+    // ==========================================
+    // 5. NAVIGATION, TOAST & CONFIRM MODAL
+    // ==========================================
+    function switchTab(tabName) {
+      const tabs = ['settings', 'students', 'scanner', 'attendance', 'reports', 'storage'];
+      tabs.forEach(t => {
+        document.getElementById(`tab-${t}`).classList.add('hidden');
+        const btn = document.getElementById(`tab-btn-${t}`);
+        btn.classList.remove('bg-emerald-600', 'text-white', 'shadow');
+        btn.classList.add('text-slate-300', 'hover:bg-slate-700/70');
+      });
+
+      document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+      const activeBtn = document.getElementById(`tab-btn-${tabName}`);
+      activeBtn.classList.remove('text-slate-300', 'hover:bg-slate-700/70');
+      activeBtn.classList.add('bg-emerald-600', 'text-white', 'shadow');
+
+      if (tabName === 'settings') renderSampleBadgePreview();
+      if (tabName === 'students') renderStudentsAndBadges();
+      if (tabName === 'attendance') renderAttendanceManager();
+      if (tabName === 'reports') generateReport();
+      if (tabName === 'storage') updateStorageSummaryUI();
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-emerald-600 text-white border-emerald-500',
+        warning: 'bg-amber-500 text-slate-950 border-amber-400',
+        error: 'bg-rose-600 text-white border-rose-500',
+        info: 'bg-slate-900 text-white border-slate-700'
+      };
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg border text-sm font-bold flex items-center justify-between gap-3 transition-all ${colors[type] || colors.info}`;
+      toast.innerHTML = `<span>${message}</span><button onclick="this.parentElement.remove()" class="opacity-75 hover:opacity-100">✕</button>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        if (toast.parentElement) toast.remove();
+      }, 4200);
+    }
+
+    function showConfirmDialog(title, message, onConfirm) {
+      const modal = document.getElementById('custom-modal');
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-message').textContent = message;
+      modal.classList.remove('hidden');
+
+      const confirmBtn = document.getElementById('modal-confirm-btn');
+      const cancelBtn = document.getElementById('modal-cancel-btn');
+
+      const cleanup = () => {
+        modal.classList.add('hidden');
+        confirmBtn.onclick = null;
+        cancelBtn.onclick = null;
+      };
+
+      cancelBtn.onclick = cleanup;
+      confirmBtn.onclick = () => {
+        cleanup();
+        onConfirm();
+      };
+    }
+
+    // ==========================================
+    // 6. SHIFT TIME & QR SCANNER LOGIC
+    // ==========================================
+    function saveShiftSettings() {
+      settings.startTime = document.getElementById('shift-start-time').value || '08:00';
+      settings.graceMinutes = parseInt(document.getElementById('grace-minutes').value, 10) || 0;
+      persistAllState({ syncDrive: true });
+      updateDeadlinePreview();
+    }
+
+    function setQuickShift(timeStr) {
+      document.getElementById('shift-start-time').value = timeStr;
+      saveShiftSettings();
+      showToast(`کاتی دەستپێکی دەوام گۆڕدرا بۆ ${timeStr}`, 'info');
+    }
+
+    function updateDeadlinePreview() {
+      const [h, m] = (settings.startTime || '08:00').split(':').map(Number);
+      const totalMins = h * 60 + m + (parseInt(settings.graceMinutes, 10) || 0);
+      const endH = String(Math.floor(totalMins / 60) % 24).padStart(2, '0');
+      const endM = String(totalMins % 60).padStart(2, '0');
+      document.getElementById('deadline-preview').textContent = `${endH}:${endM}`;
+    }
+
+    function evaluateArrivalStatus(nowDate) {
+      const [startH, startM] = (settings.startTime || '08:00').split(':').map(Number);
+      const deadlineTotalMins = startH * 60 + startM + (parseInt(settings.graceMinutes, 10) || 0);
+      const currentTotalMins = nowDate.getHours() * 60 + nowDate.getMinutes();
+      return currentTotalMins <= deadlineTotalMins ? 'present' : 'late';
+    }
+
+    function playBeep(type = 'success') {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        if (type === 'success') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(880, ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(1174.66, ctx.currentTime + 0.12);
+          gain.gain.setValueAtTime(0.25, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.18);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.18);
+        } else if (type === 'late') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(520, ctx.currentTime);
+          gain.gain.setValueAtTime(0.25, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.25);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.25);
+        } else {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(240, ctx.currentTime);
+          gain.gain.setValueAtTime(0.2, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.25);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.25);
+        }
+      } catch (e) {}
+    }
+
+    async function toggleCamera() {
+      if (isScanning) await stopScanner();
+      else await startScanner();
+    }
+
+    async function startScanner() {
+      const placeholder = document.getElementById('camera-placeholder');
+      const btn = document.getElementById('toggle-camera-btn');
+      try {
+        if (!html5QrCode) html5QrCode = new Html5Qrcode("qr-reader");
+        placeholder.classList.add('hidden');
+        await html5QrCode.start(
+          { facingMode: currentFacingMode },
+          { fps: 12, qrbox: { width: 230, height: 230 } },
+          (decodedText) => handleScannedCode(decodedText),
+          () => {}
+        );
+        isScanning = true;
+        btn.textContent = '⏹ وەستاندنی کامێرا';
+        btn.classList.remove('bg-emerald-600', 'hover:bg-emerald-700');
+        btn.classList.add('bg-rose-600', 'hover:bg-rose-700');
+      } catch (err) {
+        placeholder.classList.remove('hidden');
+        showToast('نەتوانرا کامێرا بکرێتەوە. دڵنیابە لە پێدانی مۆڵەتی کامێرا بە براوزەر.', 'error');
+      }
+    }
+
+    async function stopScanner() {
+      const placeholder = document.getElementById('camera-placeholder');
+      const btn = document.getElementById('toggle-camera-btn');
+      if (html5QrCode && isScanning) {
+        try { await html5QrCode.stop(); } catch (e) {}
+      }
+      isScanning = false;
+      placeholder.classList.remove('hidden');
+      btn.textContent = '▶ کردنەوەی کامێرا';
+      btn.classList.remove('bg-rose-600', 'hover:bg-rose-700');
+      btn.classList.add('bg-emerald-600', 'hover:bg-emerald-700');
+    }
+
+    async function switchCameraFacing() {
+      currentFacingMode = currentFacingMode === 'environment' ? 'user' : 'environment';
+      if (isScanning) {
+        await stopScanner();
+        await startScanner();
+      } else {
+        showToast(currentFacingMode === 'environment' ? 'کامێرای پشتەوە هەڵبژێردرا' : 'کامێرای پێشەوە هەڵبژێردرا', 'info');
+      }
+    }
+
+    function handleManualScan() {
+      const input = document.getElementById('manual-scan-input');
+      const val = input.value.trim();
+      if (!val) return;
+      const found = students.find(s =>
+        s.id.toLowerCase() === val.toLowerCase() ||
+        `${s.id} - ${s.name}` === val ||
+        s.name === val
+      );
+      if (found) {
+        handleScannedCode(found.id, true);
+        input.value = '';
+      } else {
+        playBeep('error');
+        showToast('قوتابییەکە نەدۆزرایەوە! کۆد یان ناوەکە بپشکنە.', 'error');
+      }
+    }
+
+    function handleScannedCode(rawCode, bypassCooldown = false) {
+      const code = String(rawCode).trim();
+      const nowMs = Date.now();
+      if (!bypassCooldown && code === lastScannedCode && (nowMs - lastScannedTimestamp) < 3000) return;
+      lastScannedCode = code;
+      lastScannedTimestamp = nowMs;
+
+      const student = students.find(s => s.id.toLowerCase() === code.toLowerCase());
+      const resultCard = document.getElementById('scan-result-card');
+      const resultBadge = document.getElementById('scan-result-badge');
+      const resultBody = document.getElementById('scan-result-body');
+
+      resultCard.classList.remove('animate-scan-pop');
+      void resultCard.offsetWidth;
+      resultCard.classList.add('animate-scan-pop');
+
+      if (!student) {
+        playBeep('error');
+        resultCard.className = 'bg-rose-50 rounded-2xl p-5 shadow-sm border-2 border-rose-500 animate-scan-pop';
+        resultBadge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-rose-600 text-white';
+        resultBadge.textContent = 'کۆدی نەناسراو!';
+        resultBody.innerHTML = `
+          <div class="py-2 text-rose-800">
+            <p class="font-extrabold text-lg">ئەم بارکۆدە لە سیستمەکەدا نییە!</p>
+            <p class="text-xs font-mono mt-1">کۆدی خوێنراوە: ${escapeHTML(code)}</p>
+          </div>
+        `;
+        return;
+      }
+
+      const today = getTodayISO();
+      if (!attendance[today]) attendance[today] = {};
+
+      const existingRecord = attendance[today][student.id];
+      const now = new Date();
+      const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+      if (existingRecord && (existingRecord.status === 'present' || existingRecord.status === 'late')) {
+        playBeep('error');
+        resultCard.className = 'bg-sky-50 rounded-2xl p-5 shadow-sm border-2 border-sky-400 animate-scan-pop';
+        resultBadge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-sky-600 text-white';
+        resultBadge.textContent = 'پێشتر تۆمارکراوە';
+        resultBody.innerHTML = `
+          <div class="text-right">
+            <h4 class="text-xl font-extrabold text-slate-900">${escapeHTML(student.name)}</h4>
+            <p class="text-sm text-slate-600 mt-1">پۆل: <strong>${escapeHTML(student.grade)}</strong> ${student.section ? `• هۆبە: <strong>${escapeHTML(student.section)}</strong>` : ''}</p>
+            <p class="text-xs font-bold text-sky-700 mt-2">ئەم قوتابییە پێشتر لە کاتژمێر <span class="font-mono">${existingRecord.time}</span> هاتنی تۆمارکراوە.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const status = evaluateArrivalStatus(now);
+      attendance[today][student.id] = { status, time: timeStr, note: '' };
+      saveAttendance();
+
+      if (status === 'present') {
+        playBeep('success');
+        resultCard.className = 'bg-emerald-50 rounded-2xl p-5 shadow-sm border-2 border-emerald-500 animate-scan-pop';
+        resultBadge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-emerald-600 text-white';
+        resultBadge.textContent = '✓ هاتوو (لە کاتی خۆیدا)';
+      } else {
+        playBeep('late');
+        resultCard.className = 'bg-amber-50 rounded-2xl p-5 shadow-sm border-2 border-amber-500 animate-scan-pop';
+        resultBadge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-amber-500 text-slate-950';
+        resultBadge.textContent = '⏰ دواکەوتوو';
+      }
+
+      resultBody.innerHTML = `
+        <div class="flex items-center justify-between text-right">
+          <div>
+            <span class="text-xs font-mono text-slate-500">کۆدی قوتابی: ${escapeHTML(student.id)}</span>
+            <h4 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5">${escapeHTML(student.name)}</h4>
+            <p class="text-sm text-slate-700 mt-1">پۆل: <strong>${escapeHTML(student.grade)}</strong> ${student.section ? `• هۆبە: <strong>${escapeHTML(student.section)}</strong>` : ''}</p>
+          </div>
+          <div class="text-left bg-white px-3.5 py-2 rounded-xl border border-slate-200 shadow-sm">
+            <div class="text-[11px] text-slate-400 font-bold">کاتی داخل بوون</div>
+            <div class="text-lg font-mono font-extrabold text-slate-900">${timeStr}</div>
+          </div>
+        </div>
+      `;
+
+      updateDashboardStats();
+      renderRecentScans();
+    }
+
+    function updateDashboardStats() {
+      const today = getTodayISO();
+      const todayRecords = attendance[today] || {};
+      let present = 0, late = 0, leave = 0;
+
+      students.forEach(s => {
+        const rec = todayRecords[s.id];
+        if (rec) {
+          if (rec.status === 'present') present++;
+          else if (rec.status === 'late') late++;
+          else if (rec.status === 'leave') leave++;
+        }
+      });
+
+      const remaining = Math.max(0, students.length - (present + late + leave));
+      document.getElementById('stat-total').textContent = students.length;
+      document.getElementById('stat-present').textContent = present;
+      document.getElementById('stat-late').textContent = late;
+      document.getElementById('stat-remaining').textContent = remaining;
+    }
+
+    function renderRecentScans() {
+      const today = getTodayISO();
+      const todayRecords = attendance[today] || {};
+      const listEl = document.getElementById('recent-scans-list');
+
+      const entries = Object.entries(todayRecords)
+        .filter(([, rec]) => rec.status === 'present' || rec.status === 'late')
+        .map(([id, rec]) => {
+          const st = students.find(s => s.id === id);
+          return st ? { ...st, ...rec } : null;
+        })
+        .filter(Boolean)
+        .reverse();
+
+      if (entries.length === 0) {
+        listEl.innerHTML = '<p class="text-xs text-slate-400 text-center py-6">هێشتا هیچ قوتابییەک تۆمار نەکراوە</p>';
+        return;
+      }
+
+      listEl.innerHTML = entries.slice(0, 15).map(item => `
+        <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+          <div>
+            <div class="font-bold text-xs sm:text-sm text-slate-900">${escapeHTML(item.name)}</div>
+            <div class="text-[11px] text-slate-500">${escapeHTML(item.grade)} ${item.section ? '(' + escapeHTML(item.section) + ')' : ''}</div>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="font-mono text-xs font-bold text-slate-600">${item.time || ''}</span>
+            ${item.status === 'present'
+              ? '<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-100 text-emerald-800">لە کاتی خۆیدا</span>'
+              : '<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-100 text-amber-800">دواکەوتوو</span>'}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // ==========================================
+    // 7. STUDENTS MANAGEMENT & SMART EXCEL/CLIPBOARD IMPORT
+    // ==========================================
+    function populateFilterDropdowns() {
+      const grades = [...new Set(students.map(s => s.grade).filter(Boolean))].sort();
+      const sections = [...new Set(students.map(s => s.section).filter(Boolean))].sort();
+
+      ['student-filter-grade', 'att-filter-grade', 'report-filter-grade'].forEach(id => {
+        const el = document.getElementById(id);
+        const currentVal = el.value;
+        el.innerHTML = '<option value="">هەموو پۆلەکان</option>' +
+          grades.map(g => `<option value="${escapeHTML(g)}">${escapeHTML(g)}</option>`).join('');
+        el.value = currentVal;
+      });
+
+      ['student-filter-section', 'att-filter-section', 'report-filter-section'].forEach(id => {
+        const el = document.getElementById(id);
+        const currentVal = el.value;
+        el.innerHTML = '<option value="">هەموو هۆبەکان</option>' +
+          sections.map(sec => `<option value="${escapeHTML(sec)}">${escapeHTML(sec)}</option>`).join('');
+        el.value = currentVal;
+      });
+
+      const datalist = document.getElementById('students-datalist');
+      datalist.innerHTML = students.map(s => `<option value="${escapeHTML(s.id)} - ${escapeHTML(s.name)}"></option>`).join('');
+    }
+
+    function openAddStudentModal() {
+      document.getElementById('student-modal-title').textContent = 'زیادکردنی قوتابی نوێ';
+      document.getElementById('edit-student-old-id').value = '';
+      document.getElementById('form-student-id').value = String(students.length + 1);
+      document.getElementById('form-student-name').value = '';
+      document.getElementById('form-student-grade').value = '';
+      document.getElementById('form-student-section').value = '';
+      document.getElementById('student-form-modal').classList.remove('hidden');
+    }
+
+    function openEditStudentModal(id) {
+      const st = students.find(s => s.id === id);
+      if (!st) return;
+      document.getElementById('student-modal-title').textContent = 'دەستکاریکردنی زانیاری قوتابی';
+      document.getElementById('edit-student-old-id').value = st.id;
+      document.getElementById('form-student-id').value = st.id;
+      document.getElementById('form-student-name').value = st.name;
+      document.getElementById('form-student-grade').value = st.grade;
+      document.getElementById('form-student-section').value = st.section;
+      document.getElementById('student-form-modal').classList.remove('hidden');
+    }
+
+    function closeStudentModal() {
+      document.getElementById('student-form-modal').classList.add('hidden');
+    }
+
+    function handleStudentFormSubmit(e) {
+      e.preventDefault();
+      const oldId = document.getElementById('edit-student-old-id').value;
+      const newId = document.getElementById('form-student-id').value.trim();
+      const name = document.getElementById('form-student-name').value.trim();
+      const grade = document.getElementById('form-student-grade').value.trim();
+      const section = document.getElementById('form-student-section').value.trim();
+
+      if (!newId || !name) return;
+
+      if (oldId) {
+        if (oldId !== newId && students.some(s => s.id === newId)) {
+          showToast('ئەم کۆدە پێشتر بۆ قوتابییەکی تر بەکارهاتووە!', 'error');
+          return;
+        }
+        const idx = students.findIndex(s => s.id === oldId);
+        if (idx !== -1) students[idx] = { id: newId, name, grade, section };
+        showToast('زانیارییەکانی قوتابی نوێکرایەوە', 'success');
+      } else {
+        if (students.some(s => s.id === newId)) {
+          showToast('ئەم کۆدی قوتابییە پێشتر هەیە!', 'error');
+          return;
+        }
+        students.push({ id: newId, name, grade, section });
+        showToast('قوتابی نوێ بە سەرکەوتوویی زیادکرا', 'success');
+      }
+
+      saveStudents();
+      closeStudentModal();
+      refreshAllUI();
+    }
+
+    function deleteStudent(id) {
+      showConfirmDialog('سڕینەوەی قوتابی', 'ئایا دڵنیایت لە سڕینەوەی ئەم قوتابییە لە لیستەکە؟', () => {
+        students = students.filter(s => s.id !== id);
+        saveStudents();
+        refreshAllUI();
+        showToast('قوتابییەکە سڕایەوە', 'info');
+      });
+    }
+
+    function confirmClearAllStudents() {
+      if (students.length === 0) return;
+      showConfirmDialog('سڕینەوەی هەموو قوتابییان', 'ئایا دڵنیایت لە سڕینەوەی سەرجەم قوتابییان؟ ئەم کردارە ناگەڕێتەوە.', () => {
+        students = [];
+        saveStudents();
+        refreshAllUI();
+        showToast('سەرجەم قوتابییان سڕانەوە', 'info');
+      });
+    }
+
+    function downloadSampleExcel() {
+      const sampleRows = [
+        { 'کۆدی قوتابی': '1', 'ناوی تەواو': 'ابراهيم سعد عبدالحكيم سعيد', 'پۆل': 'پۆلی دەیەمی زانستی' },
+        { 'کۆدی قوتابی': '2', 'ناوی تەواو': 'ايفا ماجد حمزة سليمان', 'پۆل': 'پۆلی دەیەمی زانستی' },
+        { 'کۆدی قوتابی': '17', 'ناوی تەواو': 'احمد علي عيسى خليل', 'پۆل': 'پۆلی یازدەهەمی زانستی' }
+      ];
+      const ws = XLSX.utils.json_to_sheet(sampleRows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'قوتابییان');
+      XLSX.writeFile(wb, 'نموونەی_لیستی_قوتابییان.xlsx');
+    }
+
+    function togglePasteBox() {
+      const box = document.getElementById('excel-paste-container');
+      box.classList.toggle('hidden');
+      if (!box.classList.contains('hidden')) {
+        document.getElementById('excel-paste-textarea').focus();
+      }
+    }
+
+    function processPastedExcelText() {
+      const raw = document.getElementById('excel-paste-textarea').value.trim();
+      if (!raw) {
+        showToast('تکایە سەرەتا داتاکان لە ئێکسڵەوە کۆپی بکە و لێرە پێستی بکە!', 'warning');
+        return;
+      }
+      const lines = raw.split(/\r?\n/).map(line => line.split('\t').map(c => c.trim()));
+      const result = importMatrixRows(lines);
+      if (result.added + result.updated > 0) {
+        document.getElementById('excel-paste-textarea').value = '';
+        document.getElementById('excel-paste-container').classList.add('hidden');
+        showToast(`سەرکەوتوو بوو! ${result.added} قوتابی زیادکرا و ${result.updated} نوێکرایەوە.`, 'success');
+      } else {
+        showToast('هیچ ڕیزێکی دروست نەدۆزرایەوە.', 'error');
+      }
+    }
+
+    function importMatrixRows(matrix) {
+      let added = 0;
+      let updated = 0;
+      let headerRowIndex = -1;
+      let colMap = { id: -1, name: -1, grade: -1, section: -1 };
+
+      for (let r = 0; r < Math.min(matrix.length, 15); r++) {
+        const row = matrix[r] || [];
+        for (let c = 0; c < row.length; c++) {
+          const cell = String(row[c] || '').trim().toLowerCase();
+          if (!cell) continue;
+          if (cell.includes('کۆد') || cell === 'id' || cell.includes('الكود')) colMap.id = c;
+          else if (cell.includes('ناوی تەواو') || cell.includes('ناوی سیانی') || cell === 'ناو' || cell === 'name' || cell.includes('الاسم')) colMap.name = c;
+          else if (cell.includes('پۆل') || cell === 'grade' || cell === 'class' || cell.includes('الصف')) colMap.grade = c;
+          else if (cell.includes('هۆبە') || cell === 'section' || cell.includes('الشعبة')) colMap.section = c;
+        }
+        if (colMap.name !== -1 || (colMap.id !== -1 && colMap.grade !== -1)) {
+          headerRowIndex = r;
+          break;
+        }
+        colMap = { id: -1, name: -1, grade: -1, section: -1 };
+      }
+
+      const startRow = headerRowIndex !== -1 ? headerRowIndex + 1 : 0;
+
+      for (let r = startRow; r < matrix.length; r++) {
+        const row = matrix[r] || [];
+        let id = '', name = '', grade = '', section = '';
+
+        if (headerRowIndex !== -1) {
+          id = colMap.id !== -1 ? String(row[colMap.id] ?? '').trim() : '';
+          name = colMap.name !== -1 ? String(row[colMap.name] ?? '').trim() : '';
+          grade = colMap.grade !== -1 ? String(row[colMap.grade] ?? '').trim() : 'گشتی';
+          section = colMap.section !== -1 ? String(row[colMap.section] ?? '').trim() : '';
+        } else {
+          const nonEmpty = row.map(v => String(v ?? '').trim()).filter(v => v !== '');
+          if (nonEmpty.length < 2) continue;
+          if (nonEmpty.length === 1 || nonEmpty[0].includes('زانیاری تەواوی')) continue;
+
+          if (nonEmpty.length >= 3) {
+            id = nonEmpty[0];
+            name = nonEmpty[1];
+            grade = nonEmpty[2];
+            section = nonEmpty[3] || '';
+          } else if (nonEmpty.length === 2) {
+            id = String(students.length + added + 1);
+            name = nonEmpty[0];
+            grade = nonEmpty[1];
+          }
+        }
+
+        if (!name || name.includes('ناوی تەواو') || name.includes('ناوی سیانی') || name.includes('زانیاری تەواوی')) continue;
+        if (!id) id = String(students.length + added + 1);
+
+        const existingIdx = students.findIndex(s => s.id === id);
+        if (existingIdx !== -1) {
+          students[existingIdx] = { id, name, grade: grade || 'گشتی', section };
+          updated++;
+        } else {
+          students.push({ id, name, grade: grade || 'گشتی', section });
+          added++;
+        }
+      }
+
+      if (added + updated > 0) {
+        saveStudents();
+        refreshAllUI();
+      }
+      return { added, updated };
+    }
+
+    function handleExcelImport(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          if (typeof XLSX === 'undefined') {
+            showToast('کتێبخانەی ئێکسڵ بارنەبووە (بژاردەی «کۆپی و پێست لە ئێکسڵەوە» بەکاربهێنە).', 'error');
+            return;
+          }
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+          const matrix = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '' });
+
+          const result = importMatrixRows(matrix);
+          if (result.added + result.updated > 0) {
+            showToast(`سەرکەوتوو بوو! ${result.added} قوتابی زیادکرا و ${result.updated} نوێکرایەوە.`, 'success');
+          } else {
+            showToast('هیچ قوتابییەک لە فایلەکەدا نەدۆزرایەوە.', 'warning');
+          }
+        } catch (err) {
+          showToast('کێشە لە خوێندنەوەی فایلەکە هەیە؛ بژاردەی «کۆپی و پێست لە ئێکسڵەوە» بەکاربهێنە.', 'error');
+        }
+        event.target.value = '';
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function loadDemoData() {
+      const demoList = [
+        { id: '1', name: 'ابراهيم سعد عبدالحكيم سعيد', grade: 'پۆلی دەیەمی زانستی', section: '' },
+        { id: '2', name: 'ايفا ماجد حمزة سليمان', grade: 'پۆلی دەیەمی زانستی', section: '' },
+        { id: '3', name: 'بشير علوان بشير ابراهيم', grade: 'پۆلی دەیەمی زانستی', section: '' },
+        { id: '4', name: 'بيلا عبدالعزيز حسين رشيد', grade: 'پۆلی دەیەمی زانستی', section: '' },
+        { id: '17', name: 'احمد علي عيسى خليل', grade: 'پۆلی یازدەهەمی زانستی', section: '' },
+        { id: '18', name: 'افين رضوان عبدالمجيد لوند', grade: 'پۆلی یازدەهەمی زانستی', section: '' },
+        { id: '19', name: 'جوانا جفان محمد حسيني', grade: 'پۆلی یازدەهەمی زانستی', section: '' },
+        { id: '20', name: 'روجدا رمضان يونس عباس', grade: 'پۆلی یازدەهەمی زانستی', section: '' }
+      ];
+      demoList.forEach(d => {
+        if (!students.some(s => s.id === d.id)) students.push(d);
+      });
+      saveStudents();
+      refreshAllUI();
+      showToast('٨ قوتابی نموونەیی زیادکران!', 'success');
+    }
+
+    function toggleStudentSubView(view) {
+      currentStudentSubView = view;
+      const tableCont = document.getElementById('students-table-container');
+      const badgesCont = document.getElementById('badges-preview-container');
+      const btnTable = document.getElementById('subview-btn-table');
+      const btnBadges = document.getElementById('subview-btn-badges');
+
+      if (view === 'table') {
+        tableCont.classList.remove('hidden');
+        badgesCont.classList.add('hidden');
+        btnTable.className = 'px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 text-white';
+        btnBadges.className = 'px-4 py-2 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200';
+      } else {
+        tableCont.classList.add('hidden');
+        badgesCont.classList.remove('hidden');
+        btnBadges.className = 'px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 text-white';
+        btnTable.className = 'px-4 py-2 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200';
+        renderBadgesGrid('badges-preview-grid', getFilteredStudents());
+      }
+    }
+
+    function getFilteredStudents() {
+      const q = (document.getElementById('student-search-input').value || '').trim().toLowerCase();
+      const grade = document.getElementById('student-filter-grade').value;
+      const section = document.getElementById('student-filter-section').value;
+
+      return students.filter(s => {
+        const matchQ = !q || s.name.toLowerCase().includes(q) || s.id.toLowerCase().includes(q);
+        const matchG = !grade || s.grade === grade;
+        const matchS = !section || s.section === section;
+        return matchQ && matchG && matchS;
+      });
+    }
+
+    function renderStudentsAndBadges() {
+      const filtered = getFilteredStudents();
+      document.getElementById('badge-count-pill').textContent = filtered.length;
+
+      const tbody = document.getElementById('students-table-body');
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-slate-400 text-sm">هیچ قوتابییەک نەدۆزرایەوە. دەتوانیت لە ڕێگەی ئێکسڵ یان دوگمەی «داتای نموونەیی» قوتابی زیاد بکەیت.</td></tr>`;
+      } else {
+        tbody.innerHTML = filtered.map((s, idx) => `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="p-3.5 text-slate-400 font-mono text-xs">${idx + 1}</td>
+            <td class="p-3.5 font-mono font-bold text-slate-800 text-xs">${escapeHTML(s.id)}</td>
+            <td class="p-3.5 font-bold text-slate-900">${escapeHTML(s.name)}</td>
+            <td class="p-3.5 text-slate-700">${escapeHTML(s.grade)}</td>
+            <td class="p-3.5 text-slate-700">${s.section ? escapeHTML(s.section) : '—'}</td>
+            <td class="p-3.5 text-center">
+              <div class="inline-flex items-center gap-1.5">
+                <button onclick="openEditStudentModal('${escapeHTML(s.id)}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">دەستکاری</button>
+                <button onclick="deleteStudent('${escapeHTML(s.id)}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold">سڕینەوە</button>
+              </div>
+            </td>
+          </tr>
+        `).join('');
+      }
+
+      if (currentStudentSubView === 'badges') {
+        renderBadgesGrid('badges-preview-grid', filtered);
+      }
+      renderSampleBadgePreview();
+    }
+
+    // ==========================================
+    // 8. DAILY ATTENDANCE & EXCUSED LEAVE MANAGER
+    // ==========================================
+    function renderAttendanceManager() {
+      const dateStr = document.getElementById('attendance-date-picker').value || getTodayISO();
+      const grade = document.getElementById('att-filter-grade').value;
+      const section = document.getElementById('att-filter-section').value;
+      const q = (document.getElementById('att-search-input').value || '').trim().toLowerCase();
+
+      const dayRecords = attendance[dateStr] || {};
+      const tbody = document.getElementById('attendance-manager-tbody');
+
+      const filtered = students.filter(s => {
+        const matchG = !grade || s.grade === grade;
+        const matchS = !section || s.section === section;
+        const matchQ = !q || s.name.toLowerCase().includes(q) || s.id.toLowerCase().includes(q);
+        return matchG && matchS && matchQ;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="p-8 text-center text-slate-400">هیچ قوتابییەک نەدۆزرایەوە.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(s => {
+        const rec = dayRecords[s.id];
+        const status = rec ? rec.status : 'absent';
+
+        let badgeHtml = '';
+        if (status === 'present') {
+          badgeHtml = '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">✓ هاتوو</span>';
+        } else if (status === 'late') {
+          badgeHtml = '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">⏰ دواکەوتوو</span>';
+        } else if (status === 'leave') {
+          badgeHtml = `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-sky-100 text-sky-800">📝 مۆڵەت ${rec.note ? '(' + escapeHTML(rec.note) + ')' : ''}</span>`;
+        } else {
+          badgeHtml = '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800">✕ نەهاتوو (غائب)</span>';
+        }
+
+        return `
+          <tr class="hover:bg-slate-50/70">
+            <td class="p-3.5">
+              <div class="font-bold text-slate-900">${escapeHTML(s.name)}</div>
+              <div class="text-[11px] font-mono text-slate-400">${escapeHTML(s.id)}</div>
+            </td>
+            <td class="p-3.5 text-slate-700 text-xs font-bold">${escapeHTML(s.grade)} ${s.section ? '- ' + escapeHTML(s.section) : ''}</td>
+            <td class="p-3.5 font-mono text-xs text-slate-600">${rec && rec.time ? rec.time : '—'}</td>
+            <td class="p-3.5">${badgeHtml}</td>
+            <td class="p-3.5 text-center">
+              <div class="inline-flex flex-wrap justify-center gap-1.5">
+                <button onclick="setManualStatus('${escapeHTML(s.id)}', 'present')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold border ${status === 'present' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50'}">هاتوو</button>
+                <button onclick="setManualStatus('${escapeHTML(s.id)}', 'late')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold border ${status === 'late' ? 'bg-amber-500 text-slate-950 border-amber-500' : 'bg-white text-amber-700 border-amber-200 hover:bg-amber-50'}">دواکەوتوو</button>
+                <button onclick="openLeaveModal('${escapeHTML(s.id)}')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold border ${status === 'leave' ? 'bg-sky-600 text-white border-sky-600' : 'bg-white text-sky-700 border-sky-200 hover:bg-sky-50'}">مۆڵەت</button>
+                <button onclick="setManualStatus('${escapeHTML(s.id)}', 'absent')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold border ${status === 'absent' ? 'bg-rose-600 text-white border-rose-600' : 'bg-white text-rose-700 border-rose-200 hover:bg-rose-50'}">غائب</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function setManualStatus(studentId, newStatus, note = '') {
+      const dateStr = document.getElementById('attendance-date-picker').value || getTodayISO();
+      if (!attendance[dateStr]) attendance[dateStr] = {};
+
+      const now = new Date();
+      const timeStr = (newStatus === 'present' || newStatus === 'late')
+        ? `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+        : '';
+
+      attendance[dateStr][studentId] = {
+        status: newStatus,
+        time: attendance[dateStr][studentId]?.time || timeStr,
+        note: note
+      };
+      saveAttendance();
+      renderAttendanceManager();
+      updateDashboardStats();
+    }
+
+    function openLeaveModal(studentId) {
+      const st = students.find(s => s.id === studentId);
+      if (!st) return;
+      const dateStr = document.getElementById('attendance-date-picker').value || getTodayISO();
+      const existingNote = attendance[dateStr]?.[studentId]?.note || '';
+
+      document.getElementById('leave-student-id').value = studentId;
+      document.getElementById('leave-student-info').textContent = `${st.name} (${st.grade}${st.section ? ' - ' + st.section : ''}) | بەروار: ${dateStr}`;
+      document.getElementById('leave-reason-input').value = existingNote;
+      document.getElementById('leave-modal').classList.remove('hidden');
+    }
+
+    function setQuickLeaveReason(reason) {
+      document.getElementById('leave-reason-input').value = reason;
+    }
+
+    function closeLeaveModal() {
+      document.getElementById('leave-modal').classList.add('hidden');
+    }
+
+    function confirmLeaveSave() {
+      const studentId = document.getElementById('leave-student-id').value;
+      const reason = document.getElementById('leave-reason-input').value.trim();
+      setManualStatus(studentId, 'leave', reason);
+      closeLeaveModal();
+      showToast('مۆڵەت بۆ قوتابییەکە تۆمارکرا', 'success');
+    }
+
+    function markAllUnmarkedAsAbsent() {
+      const dateStr = document.getElementById('attendance-date-picker').value || getTodayISO();
+      if (!attendance[dateStr]) attendance[dateStr] = {};
+
+      let count = 0;
+      students.forEach(s => {
+        if (!attendance[dateStr][s.id]) {
+          attendance[dateStr][s.id] = { status: 'absent', time: '', note: '' };
+          count++;
+        }
+      });
+      saveAttendance();
+      renderAttendanceManager();
+      showToast(`${count} قوتابی کە نەهاتبوون وەک (غائب) جێگیرکران.`, 'info');
+    }
+
+    // ==========================================
+    // 9. REPORTS (DAILY, WEEKLY, MONTHLY) & A4 PRINT
+    // ==========================================
+    function handleReportTypeChange() {
+      const type = document.getElementById('report-type').value;
+      const dateInput = document.getElementById('report-date-input');
+      const monthInput = document.getElementById('report-month-input');
+      const label = document.getElementById('report-date-label');
+
+      if (type === 'monthly') {
+        dateInput.classList.add('hidden');
+        monthInput.classList.remove('hidden');
+        label.textContent = 'مانگ هەڵبژێرە:';
+      } else if (type === 'weekly') {
+        dateInput.classList.remove('hidden');
+        monthInput.classList.add('hidden');
+        label.textContent = 'بەرواری دەستپێکی هەفتە:';
+      } else {
+        dateInput.classList.remove('hidden');
+        monthInput.classList.add('hidden');
+        label.textContent = 'بەروار:';
+      }
+      generateReport();
+    }
+
+    function getDatesInRange(type) {
+      if (type === 'daily') {
+        const d = document.getElementById('report-date-input').value || getTodayISO();
+        return { dates: [d], titleLabel: `ڕاپۆرتی ڕۆژانە - بەرواری (${d})` };
+      }
+
+      if (type === 'weekly') {
+        const startStr = document.getElementById('report-date-input').value || getTodayISO();
+        const startDate = new Date(startStr);
+        const dates = [];
+        for (let i = 0; i < 7; i++) {
+          const d = new Date(startDate);
+          d.setDate(startDate.getDate() + i);
+          dates.push(d.toISOString().slice(0, 10));
+        }
+        return {
+          dates,
+          titleLabel: `ڕاپۆرتی هەفتانە (${dates[0]} تاکو ${dates[dates.length - 1]})`
+        };
+      }
+
+      const monthStr = document.getElementById('report-month-input').value || getTodayISO().slice(0, 7);
+      const [year, month] = monthStr.split('-').map(Number);
+      const daysInMonth = new Date(year, month, 0).getDate();
+      const dates = [];
+      for (let day = 1; day <= daysInMonth; day++) {
+        const iso = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const dayOfWeek = new Date(iso).getDay();
+        const hasData = attendance[iso] && Object.keys(attendance[iso]).length > 0;
+        if (hasData || (iso <= getTodayISO() && dayOfWeek !== 5)) {
+          dates.push(iso);
+        }
+      }
+      return {
+        dates: dates.length ? dates : [`${monthStr}-01`],
+        titleLabel: `ڕاپۆرتی مانگانە - مانگی (${monthStr})`
+      };
+    }
+
+    function generateReport() {
+      const type = document.getElementById('report-type').value;
+      const gradeFilter = document.getElementById('report-filter-grade').value;
+      const sectionFilter = document.getElementById('report-filter-section').value;
+      const statusFilter = document.getElementById('report-status-filter').value;
+
+      const { dates, titleLabel } = getDatesInRange(type);
+      lastGeneratedReportTitle = titleLabel;
+
+      const filteredStudents = students.filter(s => {
+        const matchG = !gradeFilter || s.grade === gradeFilter;
+        const matchS = !sectionFilter || s.section === sectionFilter;
+        return matchG && matchS;
+      });
+
+      const reportRows = [];
+
+      filteredStudents.forEach(st => {
+        if (type === 'daily') {
+          const d = dates[0];
+          const rec = attendance[d]?.[st.id];
+          const status = rec ? rec.status : 'absent';
+
+          if (statusFilter === 'absent_only' && status !== 'absent') return;
+          if (statusFilter === 'absent_and_leave' && status !== 'absent' && status !== 'leave') return;
+          if (statusFilter === 'late_only' && status !== 'late') return;
+
+          reportRows.push({
+            id: st.id,
+            name: st.name,
+            grade: st.grade,
+            section: st.section,
+            statusLabel: translateStatus(status),
+            time: rec?.time || '—',
+            note: rec?.note || ''
+          });
+        } else {
+          let presentCount = 0, lateCount = 0, leaveCount = 0, absentCount = 0;
+          let absentDates = [], leaveNotes = [];
+
+          dates.forEach(d => {
+            const dayHasAnyRecord = attendance[d] && Object.keys(attendance[d]).length > 0;
+            if (!dayHasAnyRecord && type === 'monthly') return;
+
+            const rec = attendance[d]?.[st.id];
+            const stStatus = rec ? rec.status : 'absent';
+
+            if (stStatus === 'present') presentCount++;
+            else if (stStatus === 'late') lateCount++;
+            else if (stStatus === 'leave') {
+              leaveCount++;
+              leaveNotes.push(`${d.slice(5)}${rec.note ? ':' + rec.note : ''}`);
+            } else {
+              absentCount++;
+              absentDates.push(d.slice(5));
+            }
+          });
+
+          if (statusFilter === 'absent_only' && absentCount === 0) return;
+          if (statusFilter === 'absent_and_leave' && (absentCount + leaveCount) === 0) return;
+          if (statusFilter === 'late_only' && lateCount === 0) return;
+
+          reportRows.push({
+            id: st.id,
+            name: st.name,
+            grade: st.grade,
+            section: st.section,
+            presentCount,
+            lateCount,
+            leaveCount,
+            absentCount,
+            absentDatesStr: absentDates.join(' ، '),
+            leaveNotesStr: leaveNotes.join(' ، ')
+          });
+        }
+      });
+
+      lastGeneratedReportRows = reportRows;
+      document.getElementById('report-screen-preview').innerHTML =
+        buildOfficialReportHTML(type, titleLabel, gradeFilter, sectionFilter, reportRows);
+    }
+
+    function translateStatus(st) {
+      if (st === 'present') return 'هاتوو';
+      if (st === 'late') return 'دواکەوتوو';
+      if (st === 'leave') return 'مۆڵەت';
+      return 'نەهاتوو (غائب)';
+    }
+
+    function buildOfficialReportHTML(type, titleLabel, gradeFilter, sectionFilter, rows) {
+      const subFilterText = `پۆل: ${gradeFilter || 'هەموو پۆلەکان'} | هۆبە: ${sectionFilter || 'هەموو هۆبەکان'} | ساڵی خوێندن: ${settings.academicYear}`;
+
+      const minLogoHtml = settings.ministryLogo
+        ? `<img src="${settings.ministryLogo}" class="w-16 h-16 object-contain" />`
+        : `<div class="w-14 h-14"></div>`;
+
+      const schLogoHtml = settings.schoolLogo
+        ? `<img src="${settings.schoolLogo}" class="w-16 h-16 object-contain" />`
+        : `<div class="w-14 h-14"></div>`;
+
+      let tableHead = '';
+      let tableBody = '';
+
+      if (type === 'daily') {
+        tableHead = `
+          <tr>
+            <th style="width:40px">#</th>
+            <th>کۆد</th>
+            <th>ناوی تەواوی قوتابی</th>
+            <th>پۆل و هۆبە</th>
+            <th>باری ئامادەبوون</th>
+            <th>کاتی هاتن</th>
+            <th>تێبینی / هۆکاری مۆڵەت</th>
+          </tr>
+        `;
+        tableBody = rows.length === 0
+          ? `<tr><td colspan="7" class="text-center p-6 text-slate-400">هیچ داتایەک بەپێی ئەم فلتەرە نییە.</td></tr>`
+          : rows.map((r, i) => `
+              <tr>
+                <td>${i + 1}</td>
+                <td class="font-mono text-xs">${escapeHTML(r.id)}</td>
+                <td class="font-bold">${escapeHTML(r.name)}</td>
+                <td>${escapeHTML(r.grade)} ${r.section ? '(' + escapeHTML(r.section) + ')' : ''}</td>
+                <td class="font-bold">${escapeHTML(r.statusLabel)}</td>
+                <td class="font-mono text-xs">${escapeHTML(r.time)}</td>
+                <td>${escapeHTML(r.note)}</td>
+              </tr>
+            `).join('');
+      } else {
+        tableHead = `
+          <tr>
+            <th style="width:40px">#</th>
+            <th>ناوی تەواوی قوتابی</th>
+            <th>پۆل و هۆبە</th>
+            <th>هاتوو</th>
+            <th>دواکەوتوو</th>
+            <th>مۆڵەت</th>
+            <th>نەهاتوو (غائب)</th>
+            <th>بەرواری نەهاتن / مۆڵەت</th>
+          </tr>
+        `;
+        tableBody = rows.length === 0
+          ? `<tr><td colspan="8" class="text-center p-6 text-slate-400">هیچ داتایەک بەپێی ئەم فلتەرە نییە.</td></tr>`
+          : rows.map((r, i) => `
+              <tr>
+                <td>${i + 1}</td>
+                <td class="font-bold">${escapeHTML(r.name)}</td>
+                <td>${escapeHTML(r.grade)} ${r.section ? '(' + escapeHTML(r.section) + ')' : ''}</td>
+                <td class="font-mono">${r.presentCount}</td>
+                <td class="font-mono">${r.lateCount}</td>
+                <td class="font-mono font-bold">${r.leaveCount}</td>
+                <td class="font-mono font-extrabold text-rose-700">${r.absentCount}</td>
+                <td class="text-xs">${escapeHTML([r.absentDatesStr, r.leaveNotesStr].filter(Boolean).join(' | '))}</td>
+              </tr>
+            `).join('');
+      }
+
+      return `
+        <div class="space-y-4">
+          <div class="flex items-center justify-between border-b-2 border-slate-900 pb-3 gap-4">
+            <div class="shrink-0">${minLogoHtml}</div>
+            <div class="text-center flex-1 space-y-0.5">
+              <div class="text-xs font-bold text-slate-700">${escapeHTML(settings.line1)}</div>
+              <div class="text-xs font-bold text-slate-700">${escapeHTML(settings.line2)}</div>
+              <div class="text-xs font-bold text-slate-700">${escapeHTML(settings.line3)}</div>
+              <h2 class="text-lg sm:text-xl font-extrabold text-slate-950 pt-0.5">${escapeHTML(settings.line4)}</h2>
+            </div>
+            <div class="shrink-0">${schLogoHtml}</div>
+          </div>
+
+          <div class="bg-slate-100 border border-slate-300 rounded-xl px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+            <div class="text-sm font-extrabold text-slate-900">${escapeHTML(titleLabel)}</div>
+            <div class="text-xs font-bold text-slate-600">${escapeHTML(subFilterText)}</div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="official-report-table w-full text-right border-collapse border border-slate-300 text-sm">
+              <thead class="bg-slate-100">${tableHead}</thead>
+              <tbody class="divide-y divide-slate-200">${tableBody}</tbody>
+            </table>
+          </div>
+
+          <div class="grid grid-cols-3 gap-4 pt-8 mt-6 text-center text-xs font-bold text-slate-800">
+            <div>
+              <p>لیژنەی ئامادەبوون و غیابات</p>
+              <p class="mt-8 text-slate-400">....................................</p>
+            </div>
+            <div>
+              <p>یاریدەدەری بەڕێوەبەر</p>
+              <p class="mt-8 text-slate-400">....................................</p>
+            </div>
+            <div>
+              <p>${escapeHTML(settings.principalName || 'بەڕێوەبەری قوتابخانە')}</p>
+              <p class="mt-8 text-slate-400">....................................</p>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function printReportA4() {
+      const printArea = document.getElementById('print-report-area');
+      printArea.innerHTML = document.getElementById('report-screen-preview').innerHTML;
+
+      document.body.classList.add('printing-report');
+      setTimeout(() => {
+        window.print();
+        document.body.classList.remove('printing-report');
+      }, 200);
+    }
+
+    function exportReportExcel() {
+      if (!lastGeneratedReportRows || lastGeneratedReportRows.length === 0) {
+        showToast('هیچ داتایەک نییە بۆ هەناردەکردن!', 'warning');
+        return;
+      }
+      const type = document.getElementById('report-type').value;
+      const excelData = lastGeneratedReportRows.map((r, idx) => {
+        if (type === 'daily') {
+          return {
+            '#': idx + 1,
+            'کۆد': r.id,
+            'ناوی قوتابی': r.name,
+            'پۆل': r.grade,
+            'هۆبە': r.section,
+            'بار': r.statusLabel,
+            'کاتی هاتن': r.time,
+            'تێبینی': r.note
+          };
+        }
+        return {
+          '#': idx + 1,
+          'کۆد': r.id,
+          'ناوی قوتابی': r.name,
+          'پۆل': r.grade,
+          'هۆبە': r.section,
+          'هاتوو': r.presentCount,
+          'دواکەوتوو': r.lateCount,
+          'مۆڵەت': r.leaveCount,
+          'نەهاتوو': r.absentCount,
+          'وردەکاری ڕۆژەکان': [r.absentDatesStr, r.leaveNotesStr].filter(Boolean).join(' | ')
+        };
+      });
+
+      const ws = XLSX.utils.json_to_sheet(excelData);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'ڕاپۆرت');
+      XLSX.writeFile(wb, `${lastGeneratedReportTitle}.xlsx`);
+    }
+
+    // ==========================================
+    // 10. DRIVE FILE STORAGE (FILE SYSTEM ACCESS API + JSON BACKUP/MERGE)
+    // ==========================================
+    function buildFullBackupPayload() {
+      return {
+        app: 'KurdishSchoolAttendanceQR',
+        version: 4,
+        exportedAt: new Date().toISOString(),
+        settings: { ...settings },
+        students,
+        attendance
+      };
+    }
+
+    async function createNewDriveFile() {
+      if (typeof window.showSaveFilePicker === 'function') {
+        try {
+          const handle = await window.showSaveFilePicker({
+            suggestedName: `داتای_قوتابخانە_${getTodayISO()}.json`,
+            types: [{
+              description: 'فایلی داتای قوتابخانە (JSON)',
+              accept: { 'application/json': ['.json'] }
+            }]
+          });
+          connectedDriveFileHandle = handle;
+          await saveToConnectedDriveFile(true);
+          updateDriveStatusUI();
+        } catch (err) {
+          if (err.name !== 'AbortError') {
+            exportBackupJSON();
+          }
+        }
+      } else {
+        exportBackupJSON();
+        showToast('فایلەکە دابەزێنرا؛ دەتوانیت بیخەیتە ناو هەر درایڤ یان فۆڵدەرێک کە بتەوێت.', 'info');
+      }
+    }
+
+    async function openExistingDriveFile() {
+      if (typeof window.showOpenFilePicker === 'function') {
+        try {
+          const [handle] = await window.showOpenFilePicker({
+            types: [{
+              description: 'فایلی داتای قوتابخانە (JSON)',
+              accept: { 'application/json': ['.json'] }
+            }],
+            multiple: false
+          });
+          connectedDriveFileHandle = handle;
+          const file = await handle.getFile();
+          const text = await file.text();
+          applyImportedDataObject(JSON.parse(text), `فایلی درایڤ «${file.name}» کرایەوە`);
+          updateDriveStatusUI();
+        } catch (err) {
+          if (err.name !== 'AbortError') {
+            showToast('نەتوانرا فایلەکە بکرێتەوە.', 'error');
+          }
+        }
+      } else {
+        showToast('بۆ هەڵبژاردنی فایل لەم براوزەرە، دوگمەی «هێنانی فایلی داتا (.json)» بەکاربهێنە.', 'info');
+      }
+    }
+
+    async function saveToConnectedDriveFile(showMsg = true) {
+      if (!connectedDriveFileHandle) {
+        if (showMsg) createNewDriveFile();
+        return;
+      }
+      try {
+        const writable = await connectedDriveFileHandle.createWritable();
+        await writable.write(JSON.stringify(buildFullBackupPayload(), null, 2));
+        await writable.close();
+        if (showMsg) {
+          showToast(`داتاکان لە فایلی «${connectedDriveFileHandle.name}» پاشەکەوت کران!`, 'success');
+        }
+      } catch (err) {
+        if (showMsg) {
+          showToast('پاشەکەوتکردنی ڕاستەوخۆ کێشەی هەبوو؛ فایلی یەدەگ دابەزێنە.', 'warning');
+        }
+      }
+    }
+
+    function triggerAutoDriveSyncIfEnabled() {
+      if (connectedDriveFileHandle && settings.autoSyncDrive !== false) {
+        saveToConnectedDriveFile(false);
+      }
+    }
+
+    function toggleAutoSyncDrive() {
+      settings.autoSyncDrive = document.getElementById('auto-sync-drive-checkbox').checked;
+      persistAllState({ syncDrive: true });
+    }
+
+    function updateDriveStatusUI() {
+      const badge = document.getElementById('header-drive-badge');
+      const statusPill = document.getElementById('drive-connection-status');
+      const fileLabel = document.getElementById('connected-drive-filename');
+
+      if (connectedDriveFileHandle) {
+        const fname = connectedDriveFileHandle.name || 'Drive File.json';
+        fileLabel.textContent = fname;
+        statusPill.className = 'px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 shrink-0';
+        statusPill.textContent = 'بەستراوە بە درایڤ';
+        badge.classList.remove('hidden');
+        badge.textContent = `💾 ${fname}`;
+      } else {
+        fileLabel.textContent = 'هیچ فایلێکی درایڤ هەڵنەبژێردراوە';
+        statusPill.className = 'px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 shrink-0';
+        statusPill.textContent = 'خۆکار لە براوزەر';
+        badge.classList.add('hidden');
+      }
+    }
+
+    function exportBackupJSON() {
+      const blob = new Blob([JSON.stringify(buildFullBackupPayload(), null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `داتای_قوتابخانە_${getTodayISO()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('فایلی داتا (.json) بە سەرکەوتوویی دابەزێنرا', 'success');
+    }
+
+    function importBackupJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          applyImportedDataObject(parsed, `فایلی «${file.name}» بە سەرکەوتوویی بارکرا!`);
+        } catch (err) {
+          showToast('فایلەکە دروست نییە یان زیانی پێ گەیشتووە!', 'error');
+        }
+        event.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    function applyImportedDataObject(data, successMsg) {
+      if (Array.isArray(data.students)) {
+        students = data.students;
+      }
+      if (data.attendance && typeof data.attendance === 'object') {
+        Object.entries(data.attendance).forEach(([dateKey, dayMap]) => {
+          if (!attendance[dateKey]) attendance[dateKey] = {};
+          Object.entries(dayMap || {}).forEach(([stuId, rec]) => {
+            if (!attendance[dateKey][stuId]) {
+              attendance[dateKey][stuId] = rec;
+            }
+          });
+        });
+      }
+      if (data.settings && typeof data.settings === 'object') {
+        settings = { ...settings, ...data.settings };
+      }
+
+      persistAllState({ syncDrive: false });
+      applySavedFontSettings();
+      populateSchoolSettingsUI();
+      refreshAllUI();
+      showToast(successMsg || 'داتاکان بارکرانەوە!', 'success');
+    }
+
+    function updateStorageSummaryUI() {
+      const daysCount = Object.keys(attendance).length;
+      let leavesCount = 0;
+      Object.values(attendance).forEach(dayMap => {
+        if (!dayMap || typeof dayMap !== 'object') return;
+        Object.values(dayMap).forEach(rec => {
+          if (rec && rec.status === 'leave') leavesCount++;
+        });
+      });
+
+      const serializedLen = JSON.stringify(buildFullBackupPayload()).length;
+      const kb = (serializedLen / 1024).toFixed(1);
+
+      document.getElementById('storage-count-students').textContent = students.length;
+      document.getElementById('storage-count-days').textContent = daysCount;
+      document.getElementById('storage-size-kb').textContent = `${kb} KB`;
+
+      // Update top diagnostic strip
+      const diagEngines = document.getElementById('diag-storage-engines');
+      const diagStudents = document.getElementById('diag-count-students');
+      const diagDays = document.getElementById('diag-count-days');
+      const diagLeaves = document.getElementById('diag-count-leaves');
+      const diagFont = document.getElementById('diag-font-name');
+
+      if (diagEngines) diagEngines.textContent = lastStorageEngineLabel;
+      if (diagStudents) diagStudents.textContent = students.length;
+      if (diagDays) diagDays.textContent = daysCount;
+      if (diagLeaves) diagLeaves.textContent = leavesCount;
+      if (diagFont) {
+        diagFont.textContent = (settings.fontChoice === 'custom' && settings.customFontName)
+          ? settings.customFontName
+          : (settings.fontChoice === 'vazirmatn' ? 'Vazirmatn' : 'بنەڕەتی');
+      }
+
+      updateDriveStatusUI();
+    }
+
+    // ==========================================
+    // 11. GLOBAL REFRESH & ESCAPE HELPER
+    // ==========================================
+    function refreshAllUI() {
+      populateFilterDropdowns();
+      updateDashboardStats();
+      renderRecentScans();
+      renderStudentsAndBadges();
+      renderAttendanceManager();
+      generateReport();
+      updateStorageSummaryUI();
+    }
+
+    function escapeHTML(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+  </script>
+</body>
+</html>
